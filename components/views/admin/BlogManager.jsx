@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, X, Upload, Search, Eye, FileText, Image as ImageIcon, Grid, List, Code, FileCode, HelpCircle, Tag as TagIcon, Link2 } from 'lucide-react';
+import { uploadAdminFile } from '@/lib/admin-upload';
 
 const emptyForm = {
   title: '', slug: '', excerpt: '', content: '', image_url: '',
@@ -76,11 +77,9 @@ export default function BlogManager({ token }) {
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: formData });
-    const data = await res.json();
-    if (data.url) setForm(f => ({ ...f, image_url: data.url }));
+    e.target.value = ''; // lets the same file be picked again after a failure
+    const url = await uploadAdminFile(file, token);
+    if (url) setForm(f => ({ ...f, image_url: url }));
   };
 
   const handleHtmlFileUpload = async (e) => {

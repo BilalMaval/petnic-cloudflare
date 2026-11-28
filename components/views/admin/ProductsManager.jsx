@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, X, Upload, Search, Grid, List, Package, Download, Truck, Star, Eye, Image as ImageIcon, Sliders, Sparkles, FolderTree } from 'lucide-react';
+import { uploadAdminFile } from '@/lib/admin-upload';
 
 const COLLECTIONS = [
   { slug: 'pod', name: 'Print on Demand' },
@@ -97,31 +98,25 @@ export default function ProductsManager({ token }) {
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: formData });
-    const data = await res.json();
-    if (data.url) setForm(f => ({ ...f, image_url: data.url }));
+    e.target.value = ''; // lets the same file be picked again after a failure
+    const url = await uploadAdminFile(file, token);
+    if (url) setForm(f => ({ ...f, image_url: url }));
   };
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: formData });
-    const data = await res.json();
-    if (data.url) setForm(f => ({ ...f, download_file_url: data.url }));
+    e.target.value = ''; // lets the same file be picked again after a failure
+    const url = await uploadAdminFile(file, token);
+    if (url) setForm(f => ({ ...f, download_file_url: url }));
   };
 
   const handleGalleryUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: formData });
-    const data = await res.json();
-    if (data.url) setForm(f => ({ ...f, gallery_urls: [...(f.gallery_urls || []), data.url] }));
+    e.target.value = ''; // lets the same file be picked again after a failure
+    const url = await uploadAdminFile(file, token);
+    if (url) setForm(f => ({ ...f, gallery_urls: [...(f.gallery_urls || []), url] }));
   };
 
   const removeGalleryImage = (index) => {

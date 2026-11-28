@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, X, Upload, GripVertical, Image as ImageIcon, DollarSign } from 'lucide-react';
+import { uploadAdminFile } from '@/lib/admin-upload';
 
 export default function ReferenceDesignsManager({ token }) {
   const [designs, setDesigns] = useState([]);
@@ -34,11 +35,9 @@ export default function ReferenceDesignsManager({ token }) {
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await fetch('/api/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: formData });
-    const data = await res.json();
-    if (data.url) setForm(f => ({ ...f, image_url: data.url }));
+    e.target.value = ''; // lets the same file be picked again after a failure
+    const url = await uploadAdminFile(file, token);
+    if (url) setForm(f => ({ ...f, image_url: url }));
   };
 
   const resetForm = () => setForm({ name: '', image_url: '', style: '', price_addition: '0', sort_order: '0', active: true });
