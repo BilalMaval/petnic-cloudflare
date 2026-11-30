@@ -139,7 +139,7 @@ function CheckoutSuccessContent() {
                       <a href={`/api/orders/download?session_id=${encodeURIComponent(sessionId)}&product_id=${encodeURIComponent(it.product_id)}`} download className="shrink-0 inline-flex items-center gap-1.5 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-green-700" data-testid={`download-${it.product_id}`}>
                         <Download className="w-4 h-4" />Download
                       </a>
-                    ) : (
+                    ) : it.product_slug && (
                       <Link href={`/product/${it.product_slug}`} className="shrink-0 text-sm font-semibold text-[#F97316] hover:underline">View product</Link>
                     )}
                   </div>

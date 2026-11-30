@@ -2,23 +2,36 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { User, ShoppingBag, LogOut, Package, Calendar, DollarSign } from 'lucide-react';
+import { ShoppingBag, LogOut, Package, DollarSign, Download, Mail } from 'lucide-react';
 
-export default function UserDashboard() {
+// ordersView: used by /account/orders, which guests reach right after paying,
+// so they get an explanation instead of being bounced to the login form.
+export default function UserDashboard({ ordersView = false }) {
   const [user, setUser] = useState(null);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [guest, setGuest] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
+    const signedOut = () => {
+      if (ordersView) { setGuest(true); setLoading(false); } else { router.push('/auth'); }
+    };
     const token = localStorage.getItem('user_token');
-    if (!token) { router.push('/auth'); return; }
+    if (!token) { signedOut(); return; }
 
     fetch('/api/user/profile', { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(d => { setUser(d.user); setOrders(d.orders || []); setLoading(false); })
-      .catch(() => { localStorage.removeItem('user_token'); router.push('/auth'); });
-  }, [router]);
+      .then(async (r) => {
+        // Only an expired or invalid login signs the user out; a server or
+        // network problem must not.
+        if (r.status === 401) { localStorage.removeItem('user_token'); signedOut(); return; }
+        if (!r.ok) throw new Error();
+        const d = await r.json();
+        setUser(d.user); setOrders(d.orders || []); setLoading(false);
+      })
+      .catch(() => { setLoadError(true); setLoading(false); });
+  }, [router, ordersView]);
 
   const handleLogout = () => {
     localStorage.removeItem('user_token');
@@ -28,6 +41,30 @@ export default function UserDashboard() {
   };
 
   if (loading) return <main className="min-h-screen bg-[#FAFAFA] flex items-center justify-center"><div className="animate-spin w-8 h-8 border-2 border-[#F97316] border-t-transparent rounded-full" /></main>;
+
+  if (guest) return (
+    <main className="min-h-screen bg-[#FAFAFA] flex items-center justify-center py-16 px-4" data-testid="orders-guest">
+      <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-lg text-center">
+        <div className="w-16 h-16 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-4"><Mail className="w-8 h-8 text-[#F97316]" /></div>
+        <h1 className="text-2xl font-bold text-[#1A1A2E] mb-3" style={{ fontFamily: 'Playfair Display, serif' }}>View Your Orders</h1>
+        <p className="text-[#4A4A68] mb-3">Bought as a guest? Your order details and any download links are sent to the email address you used at checkout. Check your spam folder too.</p>
+        <p className="text-[#4A4A68] mb-6">To see your order history here, sign in, or create an account with that same email address.</p>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Link href="/auth" className="inline-flex items-center justify-center bg-[#F97316] text-white px-6 py-3 rounded-xl font-semibold hover:bg-[#EA6C10] transition-colors">Sign In or Register</Link>
+          <Link href="/contact" className="inline-flex items-center justify-center border border-gray-200 text-[#4A4A68] px-6 py-3 rounded-xl font-semibold hover:bg-gray-50 transition-colors">Contact Support</Link>
+        </div>
+      </div>
+    </main>
+  );
+
+  if (loadError) return (
+    <main className="min-h-screen bg-[#FAFAFA] flex items-center justify-center py-16 px-4">
+      <div className="text-center">
+        <p className="text-[#4A4A68] mb-4">We couldn&apos;t load your orders. Please try again.</p>
+        <button onClick={() => window.location.reload()} className="bg-[#F97316] text-white px-6 py-3 rounded-xl font-semibold">Retry</button>
+      </div>
+    </main>
+  );
 
   return (
     <main className="min-h-screen bg-[#FAFAFA] py-12" data-testid="user-dashboard">
@@ -64,7 +101,7 @@ export default function UserDashboard() {
           </div>
           <div className="bg-white rounded-xl border border-gray-100 p-5 flex items-center gap-4">
             <div className="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center"><Package className="w-6 h-6 text-purple-500" /></div>
-            <div><p className="text-2xl font-bold text-[#1A1A2E]">{orders.filter(o => o.status === 'confirmed').length}</p><p className="text-sm text-gray-500">Active Orders</p></div>
+            <div><p className="text-2xl font-bold text-[#1A1A2E]">{orders.filter(o => o.status === 'confirmed' || o.status === 'paid').length}</p><p className="text-sm text-gray-500">Active Orders</p></div>
           </div>
         </div>
 
@@ -86,6 +123,7 @@ export default function UserDashboard() {
                   <th className="text-left py-3 px-6 font-medium text-gray-500">Total</th>
                   <th className="text-left py-3 px-6 font-medium text-gray-500">Status</th>
                   <th className="text-left py-3 px-6 font-medium text-gray-500">Date</th>
+                  <th className="text-left py-3 px-6 font-medium text-gray-500">Downloads</th>
                 </tr></thead>
                 <tbody>
                   {orders.map(o => (
@@ -93,8 +131,15 @@ export default function UserDashboard() {
                       <td className="py-4 px-6 font-mono text-xs">{o.order_id}</td>
                       <td className="py-4 px-6 font-medium">{o.product_name}</td>
                       <td className="py-4 px-6 font-semibold">${parseFloat(o.total).toFixed(2)}</td>
-                      <td className="py-4 px-6"><span className={`px-2.5 py-1 rounded-full text-xs font-medium ${o.status === 'confirmed' ? 'bg-green-100 text-green-700' : o.status === 'shipped' ? 'bg-blue-100 text-blue-700' : o.status === 'delivered' ? 'bg-purple-100 text-purple-700' : 'bg-yellow-100 text-yellow-700'}`}>{o.status}</span></td>
+                      <td className="py-4 px-6"><span className={`px-2.5 py-1 rounded-full text-xs font-medium ${(o.status === 'confirmed' || o.status === 'paid') ? 'bg-green-100 text-green-700' : o.status === 'shipped' ? 'bg-blue-100 text-blue-700' : o.status === 'delivered' ? 'bg-purple-100 text-purple-700' : 'bg-yellow-100 text-yellow-700'}`}>{o.status}</span></td>
                       <td className="py-4 px-6 text-gray-500">{new Date(o.created_at).toLocaleDateString()}</td>
+                      <td className="py-4 px-6">
+                        {o.downloads?.length ? o.downloads.map((f) => (
+                          <a key={f.product_id} href={`/api/orders/download?session_id=${encodeURIComponent(o.payment_session_id)}&product_id=${encodeURIComponent(f.product_id)}`} download title={f.title} className="inline-flex items-center gap-1 mr-3 text-green-700 font-semibold hover:underline whitespace-nowrap">
+                            <Download className="w-4 h-4" />Download
+                          </a>
+                        )) : <span className="text-gray-400">&ndash;</span>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

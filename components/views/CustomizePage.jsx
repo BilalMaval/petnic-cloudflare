@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useRef } from 'react';
-import Link from 'next/link';
+import { CUSTOM_PRODUCTS as productTypes, CUSTOM_SIZE_MAX_LENGTH, customListPrice, customSalePrice } from '@/lib/custom-products';
 import { Upload, Image, Palette, Eye, ArrowRight, Check, RotateCcw, ZoomIn, Move, Layers, Sparkles, Loader2, X, Download, AlertCircle, CreditCard, Shield } from 'lucide-react';
 
 const artStyles = [
@@ -12,17 +12,6 @@ const artStyles = [
   { id: 'cartoon', name: 'Cartoon', color: '#10B981', description: 'Cute illustration style' },
   { id: 'pencil-sketch', name: 'Pencil Sketch', color: '#6B7280', description: 'Detailed black and white' },
   { id: 'neon-glow', name: 'Neon Glow', color: '#EC4899', description: 'Cyberpunk style with neon' },
-];
-
-const productTypes = [
-  { id: 1, name: 'Canvas Print', sizes: ['12x16"', '16x20"', '20x24"', '24x36"'], basePrice: 79.99 },
-  { id: 2, name: 'Framed Poster', sizes: ['8x10"', '11x14"', '16x20"', '24x36"'], basePrice: 59.99 },
-  { id: 3, name: 'Phone Case', sizes: ['iPhone 15', 'iPhone 16', 'Samsung S24', 'Pixel 9'], basePrice: 29.99 },
-  { id: 4, name: 'Mug', sizes: ['11oz', '15oz'], basePrice: 24.99 },
-  { id: 5, name: 'T-Shirt', sizes: ['S', 'M', 'L', 'XL', '2XL'], basePrice: 34.99 },
-  { id: 6, name: 'Blanket', sizes: ['50x60"', '60x80"'], basePrice: 69.99 },
-  { id: 7, name: 'Pillow', sizes: ['16x16"', '18x18"', '20x20"'], basePrice: 39.99 },
-  { id: 8, name: 'Tote Bag', sizes: ['Standard', 'Large'], basePrice: 27.99 },
 ];
 
 const CustomizePage = () => {
@@ -38,9 +27,9 @@ const CustomizePage = () => {
   const [aiError, setAiError] = useState(null);
   const [petDescription, setPetDescription] = useState('');
   const [showCheckout, setShowCheckout] = useState(false);
-  const [orderComplete, setOrderComplete] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
   const [processing, setProcessing] = useState(false);
-  const [checkoutForm, setCheckoutForm] = useState({ name: '', email: '', address: '', city: '', zip: '', card: '' });
+  const [checkoutForm, setCheckoutForm] = useState({ name: '', email: '', address: '', city: '', state: '', zip: '', country: '' });
   const fileInputRef = useRef(null);
 
   const handleFileUpload = (e) => {
@@ -119,58 +108,39 @@ const CustomizePage = () => {
     setStep(1);
   };
 
-  const calculatePrice = () => {
-    if (!selectedProduct) return 0;
-    const sizeIndex = selectedProduct.sizes.indexOf(selectedSize);
-    const sizeMultiplier = customSize ? 1.3 : (1 + (sizeIndex * 0.15));
-    return (selectedProduct.basePrice * sizeMultiplier).toFixed(2);
-  };
-
-  const discountedPrice = () => (parseFloat(calculatePrice()) * 0.75).toFixed(2);
+  const calculatePrice = () => customListPrice(selectedProduct, selectedSize, customSize);
+  const discountedPrice = () => customSalePrice(selectedProduct, selectedSize, customSize);
   const finalSize = customSize || selectedSize;
 
+  // Sends the customer to Stripe's hosted payment page. The order is created
+  // only after the payment is confirmed; no card details touch this site.
   const handleCheckoutSubmit = async (e) => {
     e.preventDefault();
     setProcessing(true);
+    setCheckoutError('');
     try {
-      await fetch('/api/orders', {
+      const token = localStorage.getItem('user_token');
+      const res = await fetch('/api/payments/custom', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({
-          productName: `Custom ${selectedProduct?.name} - ${selectedStyle?.name}`,
+          productId: selectedProduct?.id,
+          styleId: selectedStyle?.id,
           size: finalSize,
-          style: selectedStyle?.name,
-          quantity: 1,
-          total: parseFloat(discountedPrice()),
+          customSize,
+          petDescription,
           customer: { name: checkoutForm.name, email: checkoutForm.email },
-          shippingAddress: { address: checkoutForm.address, city: checkoutForm.city, zip: checkoutForm.zip },
-          customOrder: true,
+          shipping: { line1: checkoutForm.address, city: checkoutForm.city, state: checkoutForm.state, postal_code: checkoutForm.zip, country: checkoutForm.country },
         }),
       });
-    } catch (err) {}
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.url) { window.location.href = data.url; return; }
+      setCheckoutError(data.error || 'Payment could not be started. Please try again.');
+    } catch {
+      setCheckoutError('Connection error. Please check your internet and try again.');
+    }
     setProcessing(false);
-    setShowCheckout(false);
-    setOrderComplete(true);
   };
-
-  // Order Complete Screen
-  if (orderComplete) {
-    return (
-      <main className="min-h-screen bg-[#FAFAFA] flex items-center justify-center py-20">
-        <div className="bg-white rounded-2xl shadow-xl p-12 max-w-lg text-center" data-testid="order-confirmation">
-          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Check className="w-10 h-10 text-green-600" />
-          </div>
-          <h1 className="text-3xl font-bold text-[#1A1A2E] mb-3" style={{ fontFamily: 'Playfair Display, serif' }}>Order Confirmed!</h1>
-          <p className="text-[#4A4A68] mb-2">Thank you for your custom order.</p>
-          <p className="text-gray-500 mb-8">Your custom {selectedProduct?.name} with {selectedStyle?.name} style is being crafted with love.</p>
-          <Link href="/shop" className="bg-[#F97316] text-white px-8 py-3 rounded-xl font-semibold hover:bg-[#EA6C10] transition-colors inline-block">
-            Continue Shopping
-          </Link>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen bg-[#FAFAFA]">
@@ -363,7 +333,7 @@ const CustomizePage = () => {
                         <p className="text-sm font-semibold text-[#1A1A2E] mb-2">Custom Size:</p>
                         <input
                           type="text"
-                          value={customSize}
+                          maxLength={CUSTOM_SIZE_MAX_LENGTH} value={customSize}
                           onChange={(e) => setCustomSize(e.target.value)}
                           placeholder="e.g. 30x40 inches"
                           className={`w-full px-3 py-2 rounded-lg text-sm border-2 outline-none transition-colors ${
@@ -490,13 +460,16 @@ const CustomizePage = () => {
               <input type="text" required placeholder="Shipping Address" value={checkoutForm.address} onChange={e => setCheckoutForm(f => ({...f, address: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#F97316] outline-none" />
               <div className="grid grid-cols-2 gap-3">
                 <input type="text" required placeholder="City" value={checkoutForm.city} onChange={e => setCheckoutForm(f => ({...f, city: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#F97316] outline-none" />
-                <input type="text" required placeholder="ZIP Code" value={checkoutForm.zip} onChange={e => setCheckoutForm(f => ({...f, zip: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#F97316] outline-none" />
+                <input type="text" placeholder="State / Province" value={checkoutForm.state} onChange={e => setCheckoutForm(f => ({...f, state: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#F97316] outline-none" />
+                <input type="text" required placeholder="ZIP / Postal Code" value={checkoutForm.zip} onChange={e => setCheckoutForm(f => ({...f, zip: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#F97316] outline-none" />
+                <input type="text" required placeholder="Country" value={checkoutForm.country} onChange={e => setCheckoutForm(f => ({...f, country: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#F97316] outline-none" />
               </div>
-              <input type="text" required placeholder="Card Number" value={checkoutForm.card} onChange={e => setCheckoutForm(f => ({...f, card: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#F97316] outline-none" />
+              <p className="text-sm text-[#4A4A68] bg-orange-50 rounded-xl p-3">After payment, reply to your confirmation email with 1&ndash;3 clear photos of your pet so our artists can start.</p>
+              {checkoutError && <p role="alert" className="text-sm text-red-600" data-testid="checkout-error">{checkoutError}</p>}
               <button type="submit" data-testid="pay-now-button" disabled={processing} className="w-full flex items-center justify-center gap-2 bg-[#F97316] text-white py-4 rounded-xl font-bold text-base hover:bg-[#EA6C10] transition-all disabled:opacity-50">
-                <CreditCard className="w-5 h-5" />{processing ? 'Processing...' : `Pay $${discountedPrice()}`}
+                <CreditCard className="w-5 h-5" />{processing ? 'Opening secure payment...' : `Continue to Payment — $${discountedPrice()}`}
               </button>
-              <p className="text-xs text-center text-gray-400 flex items-center justify-center gap-1"><Shield className="w-3 h-3" />Secure 256-bit SSL encrypted payment</p>
+              <p className="text-xs text-center text-gray-400 flex items-center justify-center gap-1"><Shield className="w-3 h-3" />You pay on Stripe&apos;s secure page. We never see your card details.</p>
             </form>
           </div>
         </div>

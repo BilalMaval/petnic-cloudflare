@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
+import { sendEmail, escapeHtml } from '@/lib/email';
 
 // Contact form recipient emails
 const CONTACT_EMAILS = ['info@petnicstudio.com', 'sufyan.afzalk@gmail.com'];
@@ -16,38 +17,26 @@ export async function POST(request) {
   const { error } = await supabase.from('contact_submissions').insert({ name, email, subject, message });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  // Send notification via Brevo to both admin emails
-  try {
-    const brevoKey = process.env.BREVO_API_KEY;
-    if (brevoKey) {
-      await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: { 'api-key': brevoKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sender: { name: 'PETNIC STUDIO', email: process.env.BREVO_SENDER_EMAIL || 'alisafyan1122@gmail.com' },
-          to: CONTACT_EMAILS.map(e => ({ email: e })),
-          subject: `New Contact Form: ${subject || 'No subject'}`,
-          htmlContent: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2 style="color: #1A1A2E; border-bottom: 2px solid #F97316; padding-bottom: 10px;">New Contact Form Submission</h2>
-              <table style="width: 100%; border-collapse: collapse;">
-                <tr><td style="padding: 10px 0; color: #666;"><strong>Name:</strong></td><td style="padding: 10px 0;">${name}</td></tr>
-                <tr><td style="padding: 10px 0; color: #666;"><strong>Email:</strong></td><td style="padding: 10px 0;"><a href="mailto:${email}">${email}</a></td></tr>
-                <tr><td style="padding: 10px 0; color: #666;"><strong>Subject:</strong></td><td style="padding: 10px 0;">${subject || 'N/A'}</td></tr>
-              </table>
-              <div style="margin-top: 20px; padding: 15px; background: #f9f9f9; border-radius: 8px;">
-                <p style="color: #666; margin-bottom: 10px;"><strong>Message:</strong></p>
-                <p style="color: #333; white-space: pre-wrap;">${message}</p>
-              </div>
-              <p style="margin-top: 20px; color: #999; font-size: 12px;">This message was sent from the PETNIC STUDIO contact form.</p>
-            </div>
-          `,
-        }),
-      });
-    }
-  } catch (e) {
-    console.error('Brevo notification error:', e.message);
-  }
+  // Notify both admin inboxes. The message is already saved, so a mail problem
+  // is logged but doesn't fail the request. Visitor input is escaped.
+  const safe = { name: escapeHtml(name), email: escapeHtml(email), subject: escapeHtml(subject || 'N/A'), message: escapeHtml(message) };
+  const result = await sendEmail({
+    to: CONTACT_EMAILS,
+    // "Reply" in the admin's inbox answers the visitor directly.
+    replyTo: /^[^s@]+@[^s@]+.[^s@]+$/.test(email) ? email : undefined,
+    subject: `New Contact Form: ${subject || 'No subject'}`,
+    htmlContent: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #1A1A2E; border-bottom: 2px solid #F97316; padding-bottom: 10px;">New Contact Form Submission</h2>
+        <p><strong>Name:</strong> ${safe.name}</p>
+        <p><strong>Email:</strong> ${safe.email}</p>
+        <p><strong>Subject:</strong> ${safe.subject}</p>
+        <div style="margin-top: 20px; padding: 15px; background: #f9f9f9; border-radius: 8px;">
+          <p style="color: #333; white-space: pre-wrap;">${safe.message}</p>
+        </div>
+      </div>`,
+  });
+  if (!result.success) console.error('contact notification email not sent:', result.error);
 
   return NextResponse.json({ success: true, message: 'Message sent successfully' });
 }

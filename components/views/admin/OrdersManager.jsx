@@ -193,6 +193,7 @@ export default function OrdersManager({ token }) {
                     <p>{o.product_name}</p>
                     {o.selected_design && <p className="text-xs text-purple-600">Style: {o.selected_design}</p>}
                     {o.size && <p className="text-xs text-gray-400">Size: {o.size}</p>}
+                    {o.items?.[0]?.custom?.pet_description && <p className="text-xs text-gray-500">Pet: {o.items[0].custom.pet_description}</p>}
                   </td>
                   <td className="py-3 px-4 font-semibold">${parseFloat(o.total).toFixed(2)}</td>
                   <td className="py-3 px-4">
