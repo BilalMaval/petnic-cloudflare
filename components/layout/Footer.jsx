@@ -14,20 +14,27 @@ const PinterestIcon = () => (
 const Footer = () => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const handleSubscribe = async (e) => {
     e.preventDefault();
     if (email) {
+      setNotice('');
       try {
-        await fetch('/api/newsletter', {
+        const res = await fetch('/api/newsletter', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email }),
         });
-      } catch (err) {}
-      setSubscribed(true);
-      setEmail('');
-      setTimeout(() => setSubscribed(false), 3000);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { setNotice(data.error || 'Sign-up failed. Please try again.'); return; }
+        setNotice(data.message || 'Thank you for subscribing!');
+        setSubscribed(true);
+        setEmail('');
+        setTimeout(() => setSubscribed(false), 3000);
+      } catch (err) {
+        setNotice('Connection error. Please try again.');
+      }
     }
   };
 
@@ -38,10 +45,11 @@ const Footer = () => {
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="text-center md:text-left">
               <h3 className="text-2xl font-bold text-white mb-1" style={{ fontFamily: 'Playfair Display, serif' }}>Join Our Pet Loving Community</h3>
-              <p className="text-white/90 text-sm" style={{ fontFamily: 'Inter, sans-serif' }}>Get exclusive deals, pet care tips & 15% off your first order</p>
+              <p className="text-white/90 text-sm" style={{ fontFamily: 'Inter, sans-serif' }}>Get exclusive deals, offers & pet care tips</p>
+              {notice && <p role="status" className="text-white font-semibold text-sm mt-2">{notice}</p>}
             </div>
             <form onSubmit={handleSubscribe} className="flex w-full md:w-auto gap-2">
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your email" className="flex-1 md:w-72 px-4 py-3 rounded-xl bg-white text-gray-800 placeholder-gray-400 outline-none text-sm" required />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter your email" className="flex-1 min-w-0 md:w-72 px-4 py-3 rounded-xl bg-white text-gray-800 placeholder-gray-400 outline-none text-sm" required />
               <button type="submit" className="px-6 py-3 bg-[#1A1A2E] text-white rounded-xl font-semibold text-sm hover:bg-[#2A2A4E] transition-colors flex items-center gap-2">
                 {subscribed ? 'Subscribed!' : 'Subscribe'} <ArrowRight className="w-4 h-4" />
               </button>

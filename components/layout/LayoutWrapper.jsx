@@ -3,6 +3,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import Navbar from './Navbar';
 import Footer from './Footer';
+import SubscribeOffer from '@/components/SubscribeOffer';
 import { CartProvider } from '@/lib/cart-context';
 import { captureAttribution } from '@/lib/analytics';
 
@@ -25,6 +26,7 @@ export default function LayoutWrapper({ children }) {
       <Navbar />
       {children}
       <Footer />
+      <SubscribeOffer />
     </CartProvider>
   );
 }

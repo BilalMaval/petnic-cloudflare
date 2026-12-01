@@ -13,6 +13,7 @@ import UsersManager from './UsersManager';
 import VariationsManager from './VariationsManager';
 import CouponsManager from './CouponsManager';
 import TeamManager from './TeamManager';
+import SubscribersManager from './SubscribersManager';
 
 const tabs = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -22,6 +23,7 @@ const tabs = [
   { id: 'orders', label: 'Orders', icon: ShoppingBag },
   { id: 'coupons', label: 'Coupons', icon: Ticket },
   { id: 'users', label: 'Users', icon: Users },
+  { id: 'subscribers', label: 'Subscribers', icon: Mail },
   { id: 'team', label: 'Team', icon: UserCircle },
   { id: 'blog', label: 'Blog', icon: FileText },
   { id: 'designs', label: 'AI Designs', icon: Image },
@@ -83,6 +85,7 @@ export default function AdminDashboard() {
       case 'coupons': return <CouponsManager token={token} />;
       case 'users': return <UsersManager token={token} />;
       case 'team': return <TeamManager token={token} />;
+      case 'subscribers': return <SubscribersManager token={token} />;
       case 'blog': return <BlogManager token={token} />;
       case 'designs': return <ReferenceDesignsManager token={token} />;
       case 'dropship': return <DropshippingManager token={token} />;
@@ -98,7 +101,7 @@ export default function AdminDashboard() {
           <h1 className="text-xl font-bold" style={{ fontFamily: 'Playfair Display, serif' }}>PETNIC STUDIO</h1>
           <p className="text-xs text-gray-400 mt-1">Admin Panel</p>
         </div>
-        <nav className="p-4 space-y-1">
+        <nav className="p-4 space-y-1 overflow-y-auto max-h-[calc(100vh-13rem)]">
           {tabs.map(tab => (
             <button key={tab.id} onClick={() => { setActiveTab(tab.id); setSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${activeTab === tab.id ? 'bg-[#F97316] text-white' : 'text-gray-300 hover:bg-white/10'}`} data-testid={`admin-tab-${tab.id}`}>
               <tab.icon className="w-5 h-5" />{tab.label}
