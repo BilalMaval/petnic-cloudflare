@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import RecentOrder, { fetchRecentOrder } from '@/components/RecentOrder';
 import { ShoppingBag, LogOut, Package, DollarSign, Download, Mail } from 'lucide-react';
 
 // ordersView: used by /account/orders, which guests reach right after paying,
@@ -12,11 +13,17 @@ export default function UserDashboard({ ordersView = false }) {
   const [loading, setLoading] = useState(true);
   const [guest, setGuest] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [recent, setRecent] = useState(null);
   const router = useRouter();
 
   useEffect(() => {
-    const signedOut = () => {
-      if (ordersView) { setGuest(true); setLoading(false); } else { router.push('/auth'); }
+    // Coming straight from checkout: /account/orders?session_id=...
+    const sessionId = ordersView ? new URLSearchParams(window.location.search).get('session_id') : null;
+    const recentOrder = fetchRecentOrder(sessionId).then(setRecent);
+    const signedOut = async () => {
+      if (!ordersView) { router.push('/auth'); return; }
+      await recentOrder;
+      setGuest(true); setLoading(false);
     };
     const token = localStorage.getItem('user_token');
     if (!token) { signedOut(); return; }
@@ -25,12 +32,13 @@ export default function UserDashboard({ ordersView = false }) {
       .then(async (r) => {
         // Only an expired or invalid login signs the user out; a server or
         // network problem must not.
-        if (r.status === 401) { localStorage.removeItem('user_token'); signedOut(); return; }
+        if (r.status === 401) { localStorage.removeItem('user_token'); await signedOut(); return; }
         if (!r.ok) throw new Error();
         const d = await r.json();
+        await recentOrder;
         setUser(d.user); setOrders(d.orders || []); setLoading(false);
       })
-      .catch(() => { setLoadError(true); setLoading(false); });
+      .catch(async () => { await recentOrder; setLoadError(true); setLoading(false); });
   }, [router, ordersView]);
 
   const handleLogout = () => {
@@ -41,6 +49,23 @@ export default function UserDashboard({ ordersView = false }) {
   };
 
   if (loading) return <main className="min-h-screen bg-[#FAFAFA] flex items-center justify-center"><div className="animate-spin w-8 h-8 border-2 border-[#F97316] border-t-transparent rounded-full" /></main>;
+
+  // A guest who just paid sees that order and its downloads; no account needed.
+  if (guest && recent) return (
+    <main className="min-h-screen bg-[#FAFAFA] py-16 px-4" data-testid="orders-guest-recent">
+      <div className="max-w-lg mx-auto space-y-6">
+        <h1 className="text-3xl font-bold text-[#1A1A2E] text-center" style={{ fontFamily: 'Playfair Display, serif' }}>Your Order</h1>
+        <RecentOrder order={recent} />
+        <div className="bg-white rounded-2xl border border-gray-100 p-6 text-center">
+          <p className="text-[#4A4A68] mb-4">Want to keep your order history? Create an account with the same email you used at checkout. This is optional.</p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <Link href="/auth" className="inline-flex items-center justify-center border border-gray-200 text-[#4A4A68] px-6 py-3 rounded-xl font-semibold hover:bg-gray-50 transition-colors">Sign In or Register</Link>
+            <Link href="/shop" className="inline-flex items-center justify-center bg-[#F97316] text-white px-6 py-3 rounded-xl font-semibold hover:bg-[#EA6C10] transition-colors">Continue Shopping</Link>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
 
   if (guest) return (
     <main className="min-h-screen bg-[#FAFAFA] flex items-center justify-center py-16 px-4" data-testid="orders-guest">
@@ -59,7 +84,8 @@ export default function UserDashboard({ ordersView = false }) {
 
   if (loadError) return (
     <main className="min-h-screen bg-[#FAFAFA] flex items-center justify-center py-16 px-4">
-      <div className="text-center">
+      <div className="text-center max-w-lg w-full">
+        {recent && <div className="mb-6"><RecentOrder order={recent} /></div>}
         <p className="text-[#4A4A68] mb-4">We couldn&apos;t load your orders. Please try again.</p>
         <button onClick={() => window.location.reload()} className="bg-[#F97316] text-white px-6 py-3 rounded-xl font-semibold">Retry</button>
       </div>
@@ -76,6 +102,10 @@ export default function UserDashboard({ ordersView = false }) {
           </div>
           <button onClick={handleLogout} className="flex items-center gap-2 text-sm text-gray-500 hover:text-red-500 transition-colors" data-testid="user-logout-btn"><LogOut className="w-4 h-4" />Sign Out</button>
         </div>
+
+        {recent && !orders.some((o) => o.payment_session_id === recent.sessionId) && (
+          <div className="mb-8"><RecentOrder order={recent} /></div>
+        )}
 
         {/* Profile Card */}
         <div className="bg-white rounded-2xl border border-gray-100 p-6 mb-8">

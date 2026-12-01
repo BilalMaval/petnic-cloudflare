@@ -150,7 +150,7 @@ function CheckoutSuccessContent() {
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
-              href="/account/orders"
+              href={sessionId ? `/account/orders?session_id=${encodeURIComponent(sessionId)}` : '/account/orders'}
               className="inline-flex items-center justify-center gap-2 bg-[#F97316] text-white px-6 py-3 rounded-xl font-semibold hover:bg-[#EA6C10] transition-colors"
             >
               <Package className="w-4 h-4" /> View Orders
