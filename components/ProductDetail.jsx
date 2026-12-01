@@ -3,6 +3,9 @@ import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Star, ShoppingCart, Heart, Upload, Check, CreditCard, Truck, Shield, ArrowLeft, Minus, Plus, X, ChevronLeft, ChevronRight, Download, ExternalLink, DollarSign, Sparkles } from 'lucide-react';
+import ProductReviews from '@/components/reviews/ProductReviews';
+import ReviewPopup from '@/components/reviews/ReviewPopup';
+import { Stars, CardRating } from '@/components/reviews/Stars';
 import { useCart, buildCartItemId } from '@/lib/cart-context';
 import { trackViewItem, trackAddToCart, trackBeginCheckout, getStoredAttribution } from '@/lib/analytics';
 import CouponBox from '@/components/CouponBox';
@@ -36,6 +39,10 @@ const ProductDetail = ({ product, related = [] }) => {
   const [variationError, setVariationError] = useState('');
   const [addedToCart, setAddedToCart] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState(null); // validated coupon preview from the server
+  // Starts from the stored totals, then follows the live review list.
+  const [reviewSummary, setReviewSummary] = useState({ count: Number(product.review_count) || 0, average: Number(product.rating) || 0 });
+  const [askReview, setAskReview] = useState(false);
+  const [reviewsVersion, setReviewsVersion] = useState(0);
   const fileInputRef = useRef(null);
   const { addItem } = useCart();
   const viewedProductIdRef = useRef(null);
@@ -282,6 +289,7 @@ const ProductDetail = ({ product, related = [] }) => {
   const handleDownload = () => {
     if (product.download_file_url) {
       window.open(product.download_file_url, '_blank');
+      setAskReview(true);
     }
   };
 
@@ -378,10 +386,12 @@ const ProductDetail = ({ product, related = [] }) => {
             <div>
               <p className="text-sm font-semibold text-[#F97316] uppercase tracking-wider mb-2">{product.categories?.name || product.collections?.name}</p>
               <h1 className="text-3xl lg:text-4xl font-bold text-[#1A1A2E] mb-4" style={{ fontFamily: 'Playfair Display, serif' }}>{product.name}</h1>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="flex">{[1,2,3,4,5].map(s => <Star key={s} className={`w-5 h-5 ${s <= Math.round(product.rating) ? 'text-yellow-400 fill-current' : 'text-gray-200'}`} />)}</div>
-                <span className="text-sm text-[#4A4A68]">{product.rating} ({(product.review_count || 0).toLocaleString()} reviews)</span>
-              </div>
+              {reviewSummary.count > 0 && (
+                <a href="#reviews" className="flex items-center gap-3 mb-4 w-fit" data-testid="product-rating">
+                  <Stars value={reviewSummary.average} className="w-5 h-5" />
+                  <span className="text-sm text-[#4A4A68] hover:underline">{reviewSummary.average.toFixed(1)} ({reviewSummary.count.toLocaleString()} review{reviewSummary.count === 1 ? '' : 's'})</span>
+                </a>
+              )}
               <div className="flex items-baseline gap-3 mb-6">
                 <span className="text-4xl font-bold text-[#F97316]">${product.price}</span>
                 {product.original_price && <span className="text-xl text-gray-400 line-through">${product.original_price}</span>}
@@ -616,6 +626,8 @@ const ProductDetail = ({ product, related = [] }) => {
           </div>
         </div>
 
+        <ProductReviews productId={product.id} refreshKey={reviewsVersion} onSummary={setReviewSummary} />
+
         {/* Related Products */}
         {related.length > 0 && (
           <div className="mt-20" data-testid="related-products">
@@ -629,6 +641,7 @@ const ProductDetail = ({ product, related = [] }) => {
                   </div>
                   <div className="p-4">
                     <h3 className="font-bold text-[#1A1A2E] line-clamp-1 mb-2">{p.name}</h3>
+                    <CardRating product={p} className="mb-2" />
                     <div className="flex items-baseline gap-2">
                       <span className="text-lg font-bold text-[#F97316]">${p.price}</span>
                       {p.original_price && <span className="text-sm text-gray-400 line-through">${p.original_price}</span>}
@@ -640,6 +653,10 @@ const ProductDetail = ({ product, related = [] }) => {
           </div>
         )}
       </div>
+
+      {askReview && (
+        <ReviewPopup products={[{ id: product.id, name: product.name }]} source="free_download" openAfterMs={1500} onSubmitted={() => setReviewsVersion((v) => v + 1)} />
+      )}
 
       {/* Payment Modal */}
       {showPayment && (

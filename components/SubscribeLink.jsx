@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle, Download, Gift, Loader2, MailX } from 'lucide-react';
+import ReviewPopup from './reviews/ReviewPopup';
 
 // The pages behind the "confirm" and "unsubscribe" links in subscriber emails.
 export default function SubscribeLink({ action }) {
@@ -10,6 +11,7 @@ export default function SubscribeLink({ action }) {
   const [state, setState] = useState(confirming ? 'working' : 'ask');
   const [reward, setReward] = useState(null);
   const [error, setError] = useState('');
+  const [downloaded, setDownloaded] = useState(false);
   const started = useRef(false);
 
   const run = async (value) => {
@@ -76,7 +78,8 @@ export default function SubscribeLink({ action }) {
             {reward?.type === 'free_product' && (
               <>
                 <p className="text-[#4A4A68] mb-5">{reward.title}</p>
-                <a href={reward.downloadUrl} download className="inline-flex items-center gap-2 bg-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-700" data-testid="gift-download"><Download className="w-4 h-4" />Download my gift</a>
+                {downloaded && <ReviewPopup products={[{ id: reward.productId, name: reward.title }]} source="free_download" openAfterMs={2000} />}
+                <a href={reward.downloadUrl} download onClick={() => setDownloaded(true)} className="inline-flex items-center gap-2 bg-green-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-green-700" data-testid="gift-download"><Download className="w-4 h-4" />Download my gift</a>
               </>
             )}
             {reward?.type === 'coupon' && (

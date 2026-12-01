@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { CardRating } from '@/components/reviews/Stars';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { Search, Star, ArrowRight, Sparkles, Palette, Frame, Image as ImageIcon, Home, Shirt, Package } from 'lucide-react';
@@ -161,10 +162,7 @@ const PrintOnDemandPage = () => {
                         <span className="text-sm text-gray-400 line-through">${product.original_price?.toFixed(2)}</span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1 text-sm text-gray-500">
-                      <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                      <span>{product.rating?.toFixed(1) || '4.8'}</span>
-                    </div>
+                    <CardRating product={product} />
                   </div>
                 </div>
               </Link>

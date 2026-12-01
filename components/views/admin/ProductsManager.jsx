@@ -74,9 +74,7 @@ export default function ProductsManager({ token }) {
     const body = {
       ...form,
       price: parseFloat(form.price),
-      original_price: form.original_price ? parseFloat(form.original_price) : null,
-      rating: parseFloat(form.rating || '0'),
-      review_count: parseInt(form.review_count || '0')
+      original_price: form.original_price ? parseFloat(form.original_price) : null
     };
     if (editing) body.id = editing.id;
 
@@ -206,9 +204,9 @@ export default function ProductsManager({ token }) {
                   </span>
                 </div>
                 <h3 className="font-bold text-[#1A1A2E] text-sm line-clamp-2 mb-2">{p.name}</h3>
-                <div className="flex items-center gap-1 mb-2">
-                  {[1,2,3,4,5].map(s => <Star key={s} className={`w-3 h-3 ${s <= Math.round(p.rating) ? 'text-yellow-400 fill-current' : 'text-gray-200'}`} />)}
-                  <span className="text-[10px] text-gray-400">({p.review_count || 0})</span>
+                <div className="flex items-center gap-1 mb-2 min-h-[16px]">
+                  {p.review_count > 0 && [1,2,3,4,5].map(s => <Star key={s} className={`w-3 h-3 ${s <= Math.round(p.rating) ? 'text-yellow-400 fill-current' : 'text-gray-200'}`} />)}
+                  <span className="text-[10px] text-gray-400">{p.review_count > 0 ? `(${p.review_count})` : 'No reviews yet'}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-baseline gap-1">

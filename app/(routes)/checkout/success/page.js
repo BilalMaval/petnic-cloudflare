@@ -6,12 +6,15 @@ import { CheckCircle, Package, ArrowRight, Loader2, Download } from 'lucide-reac
 import { useCart, PENDING_CART_CHECKOUT_KEY } from '@/lib/cart-context';
 import { trackPurchase } from '@/lib/analytics';
 import { clearStoredCoupon } from '@/components/CouponBox';
+import ReviewPopup from '@/components/reviews/ReviewPopup';
 
 function CheckoutSuccessContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('session_id');
   const [status, setStatus] = useState('loading');
   const [orderData, setOrderData] = useState(null);
+  // Ask for a review after a while, or sooner once something is downloaded.
+  const [reviewDelay, setReviewDelay] = useState(10000);
   const { clearCart } = useCart();
 
   useEffect(() => {
@@ -136,7 +139,7 @@ function CheckoutSuccessContent() {
                   <div key={`${it.product_id}-${it.product_name}`} className="flex items-center justify-between gap-3 border border-gray-100 rounded-xl px-4 py-3">
                     <span className="text-sm font-medium text-[#1A1A2E] truncate">{it.product_name}</span>
                     {file ? (
-                      <a href={`/api/orders/download?session_id=${encodeURIComponent(sessionId)}&product_id=${encodeURIComponent(it.product_id)}`} download className="shrink-0 inline-flex items-center gap-1.5 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-green-700" data-testid={`download-${it.product_id}`}>
+                      <a href={`/api/orders/download?session_id=${encodeURIComponent(sessionId)}&product_id=${encodeURIComponent(it.product_id)}`} download onClick={() => setReviewDelay(2000)} className="shrink-0 inline-flex items-center gap-1.5 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-green-700" data-testid={`download-${it.product_id}`}>
                         <Download className="w-4 h-4" />Download
                       </a>
                     ) : it.product_slug && (
@@ -147,6 +150,13 @@ function CheckoutSuccessContent() {
               })}
             </div>
           )}
+
+          <ReviewPopup
+            products={(orderData?.items || []).filter((it) => it.product_id).map((it) => ({ id: it.product_id, name: it.product_name }))}
+            sessionId={sessionId}
+            source="order"
+            openAfterMs={reviewDelay}
+          />
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link

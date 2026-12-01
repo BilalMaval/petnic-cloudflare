@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { CardRating } from '@/components/reviews/Stars';
 import Image from 'next/image';
 import { Star, ShoppingCart, Heart } from 'lucide-react';
 
@@ -19,10 +20,7 @@ const ProductCard = ({ product }) => {
       <div className="p-5">
         <p className="text-xs font-semibold text-[#F97316] uppercase tracking-wider mb-1">{product.categories?.name || product.collections?.name || ''}</p>
         <h3 className="text-base font-bold text-[#1A1A2E] mb-2 line-clamp-1" style={{ fontFamily: 'Playfair Display, serif' }}>{product.name}</h3>
-        <div className="flex items-center gap-1.5 mb-3">
-          <div className="flex">{[1,2,3,4,5].map(s => <Star key={s} className={`w-3.5 h-3.5 ${s <= Math.round(product.rating) ? 'text-yellow-400 fill-current' : 'text-gray-200'}`} />)}</div>
-          <span className="text-xs text-gray-500">({(product.review_count || 0).toLocaleString()})</span>
-        </div>
+        <CardRating product={product} className="mb-3" />
         <div className="flex items-center justify-between">
           <div className="flex items-baseline gap-2">
             <span className="text-xl font-bold text-[#F97316]">${product.price}</span>

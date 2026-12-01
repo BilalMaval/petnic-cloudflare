@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { CardRating } from '@/components/reviews/Stars';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { Star, ShoppingCart, Download, FileText, Search, Loader2 } from 'lucide-react';
@@ -132,7 +133,7 @@ const DigitalDownloadsPage = () => {
                         </>
                       )}
                     </div>
-                    <div className="flex items-center gap-1">{[1,2,3,4,5].map(s => <Star key={s} className={`w-3.5 h-3.5 ${s <= Math.round(p.rating) ? 'text-yellow-400 fill-current' : 'text-gray-200'}`} />)}</div>
+                    <CardRating product={p} />
                   </div>
                 </div>
               </Link>

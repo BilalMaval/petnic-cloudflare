@@ -30,7 +30,8 @@ export async function POST(request) {
 
   const supabase = getSupabaseAdmin();
   const body = await request.json();
-  const { variation_overrides, ...productFields } = body;
+  // rating and review_count are calculated from reviews, never typed in.
+  const { variation_overrides, rating, review_count, ...productFields } = body;
 
   const slug = productFields.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 
@@ -60,7 +61,7 @@ export async function PUT(request) {
 
   const supabase = getSupabaseAdmin();
   const body = await request.json();
-  const { id, variation_overrides, ...updates } = body;
+  const { id, variation_overrides, rating, review_count, ...updates } = body;
 
   if (!id) return NextResponse.json({ error: 'Product ID required' }, { status: 400 });
 
