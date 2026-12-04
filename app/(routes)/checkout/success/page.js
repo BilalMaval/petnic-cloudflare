@@ -7,6 +7,7 @@ import { useCart, PENDING_CART_CHECKOUT_KEY } from '@/lib/cart-context';
 import { trackPurchase } from '@/lib/analytics';
 import { clearStoredCoupon } from '@/components/CouponBox';
 import ReviewPopup from '@/components/reviews/ReviewPopup';
+import OrderProgress from '@/components/OrderProgress';
 
 function CheckoutSuccessContent() {
   const searchParams = useSearchParams();
@@ -130,6 +131,8 @@ function CheckoutSuccessContent() {
               </div>
             </div>
           )}
+
+          <OrderProgress fulfillment={orderData?.fulfillment} sessionId={sessionId} />
 
           {orderData?.items?.length > 0 && (
             <div className="mb-6 text-left space-y-2" data-testid="order-downloads">

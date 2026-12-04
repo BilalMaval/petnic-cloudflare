@@ -48,9 +48,10 @@ export function clearStoredCart() {
  * etc.) are kept as separate lines, while adding the exact same
  * configuration twice increases quantity instead of duplicating the line.
  */
-export function buildCartItemId(productId, designId, variationOptionIds) {
+export function buildCartItemId(productId, designId, variationOptionIds, uploadIds) {
   const sortedOpts = [...(variationOptionIds || [])].sort().join(',');
-  return `${productId}::design=${designId || 'none'}::opts=${sortedOpts}`;
+  const files = [...(uploadIds || [])].sort().join(',');
+  return `${productId}::design=${designId || 'none'}::opts=${sortedOpts}${files ? `::files=${files}` : ''}`;
 }
 
 export function CartProvider({ children }) {

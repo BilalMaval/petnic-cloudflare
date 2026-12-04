@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { stripeClient } from '@/lib/stripe';
+import { stripeClient, stripeSessionDetails } from '@/lib/stripe';
 import { completePaidSession, expireSession } from '@/lib/orders-finalize';
 
 export const runtime = 'nodejs';
@@ -44,6 +44,7 @@ export async function POST(request) {
         status: session.status,
         paymentStatus,
         customerEmail: session.customer_details?.email || session.customer_email || null,
+        details: stripeSessionDetails(session),
       });
     } else if (event.type === 'checkout.session.expired') {
       // Also gives back any coupon use reserved for this checkout.

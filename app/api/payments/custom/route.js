@@ -5,6 +5,7 @@ import { stripeClient } from '@/lib/stripe';
 import { verifyAuth } from '@/lib/auth';
 import { allowRequest, clientIp } from '@/lib/rate-limit';
 import { createCustomCheckout } from '@/lib/custom-checkout';
+import { resolveCartUploads } from '@/lib/order-uploads';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,6 +27,7 @@ export async function POST(request) {
       supabase: getSupabaseAdmin(),
       stripe: stripeClient,
       newId: randomUUID,
+      resolveUploads: resolveCartUploads,
     });
     return NextResponse.json(result.body, { status: result.status });
   } catch (error) {

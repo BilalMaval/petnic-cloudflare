@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Star, ShoppingCart, Heart, Upload, Check, CreditCard, Truck, Shield, ArrowLeft, Minus, Plus, X, ChevronLeft, ChevronRight, Download, ExternalLink, DollarSign, Sparkles } from 'lucide-react';
+import OrderUploader from '@/components/OrderUploader';
 import ProductReviews from '@/components/reviews/ProductReviews';
 import ReviewPopup from '@/components/reviews/ReviewPopup';
 import { Stars, CardRating } from '@/components/reviews/Stars';
@@ -25,7 +26,10 @@ const defaultReferenceDesigns = [
 
 const ProductDetail = ({ product, related = [] }) => {
   const [quantity, setQuantity] = useState(1);
-  const [uploadedImage, setUploadedImage] = useState(null);
+  // Photos the customer sent for this item (already in private storage).
+  const [uploads, setUploads] = useState([]);
+  const [previewOn, setPreviewOn] = useState(true);
+  const uploadedImage = previewOn ? (uploads[0]?.preview || null) : null;
   const [selectedDesign, setSelectedDesign] = useState(null);
   const [referenceDesigns, setReferenceDesigns] = useState(defaultReferenceDesigns);
   const [showPayment, setShowPayment] = useState(false);
@@ -43,7 +47,6 @@ const ProductDetail = ({ product, related = [] }) => {
   const [reviewSummary, setReviewSummary] = useState({ count: Number(product.review_count) || 0, average: Number(product.rating) || 0 });
   const [askReview, setAskReview] = useState(false);
   const [reviewsVersion, setReviewsVersion] = useState(0);
-  const fileInputRef = useRef(null);
   const { addItem } = useCart();
   const viewedProductIdRef = useRef(null);
 
@@ -156,15 +159,6 @@ const ProductDetail = ({ product, related = [] }) => {
     } catch {}
   }
 
-  const handleFileUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (ev) => setUploadedImage(ev.target.result);
-      reader.readAsDataURL(file);
-    }
-  };
-
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
     setPaymentError('');
@@ -195,6 +189,7 @@ const ProductDetail = ({ product, related = [] }) => {
               quantity,
               design_id: isPOD ? selectedDesign?.id || null : null,
               variation_option_ids: selectedOptionsList.map(o => o.id),
+              upload_ids: isPOD ? uploads.map(u => u.id) : [],
             },
           ],
           shipping: { required: !isDigital, name: paymentForm.name },
@@ -227,6 +222,7 @@ const ProductDetail = ({ product, related = [] }) => {
           quantity,
           design_id: isPOD ? selectedDesign?.id || null : null,
           variation_option_ids: selectedOptionsList.map(o => o.id),
+          upload_ids: isPOD ? uploads.map(u => u.id) : [],
         }],
         shipping: { required: !isDigital, name: paymentForm.name },
         selected_design: isPOD ? selectedDesign?.name || null : null,
@@ -257,7 +253,7 @@ const ProductDetail = ({ product, related = [] }) => {
     const variationOptionIds = selectedOptionsList.map(o => o.id);
     const designId = isPOD ? (selectedDesign?.id || null) : null;
     addItem({
-      id: buildCartItemId(product.id, designId, variationOptionIds),
+      id: buildCartItemId(product.id, designId, variationOptionIds, isPOD ? uploads.map(u => u.id) : []),
       product_id: product.id,
       slug: product.slug,
       name: product.name,
@@ -267,6 +263,7 @@ const ProductDetail = ({ product, related = [] }) => {
       quantity,
       design: isPOD && selectedDesign ? { id: selectedDesign.id, name: selectedDesign.name, price_addition: selectedDesign.price_addition } : null,
       variations: selectedOptionsList.map(o => ({ id: o.id, label: o.label, price_addition: o.price_addition })),
+      uploads: isPOD ? uploads.map(u => ({ id: u.id, name: u.name })) : [],
     });
     // Fire only after the item has actually been added above - represents
     // the quantity/config just added in this action, not the cart's new
@@ -360,7 +357,7 @@ const ProductDetail = ({ product, related = [] }) => {
                 {galleryImages.map((img, idx) => (
                   <button
                     key={idx}
-                    onClick={() => { setCurrentImageIndex(idx); setUploadedImage(null); }}
+                    onClick={() => { setCurrentImageIndex(idx); setPreviewOn(false); }}
                     className={`relative flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${currentImageIndex === idx ? 'border-[#F97316] ring-2 ring-[#F97316] ring-offset-2' : 'border-gray-200 hover:border-gray-300'}`}
                   >
                     <Image src={img} alt={`${product.name} ${idx + 1}`} fill sizes="80px" className="object-cover" />
@@ -369,16 +366,6 @@ const ProductDetail = ({ product, related = [] }) => {
               </div>
             )}
 
-            {/* Pet Photo Upload Preview (POD only) */}
-            {isPOD && uploadedImage && (
-              <div className="flex items-center gap-3 bg-green-50 rounded-xl p-3">
-                <img src={uploadedImage} alt="Your pet" className="w-16 h-16 rounded-lg object-cover" />
-                <div className="flex-1">
-                  <p className="font-semibold text-green-700">Your pet photo uploaded</p>
-                  <button onClick={() => setUploadedImage(null)} className="text-sm text-red-500 hover:underline">Remove</button>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Details */}
@@ -468,26 +455,11 @@ const ProductDetail = ({ product, related = [] }) => {
               </div>
             )}
 
-            {/* Upload Section for POD products */}
+            {/* Upload Section for POD products: the photo is saved with the order */}
             {isPOD && (
-              <div 
-                className="bg-white rounded-xl border-2 border-dashed border-gray-200 p-6 text-center hover:border-[#F97316] transition-colors cursor-pointer" 
-                onClick={() => fileInputRef.current?.click()} 
-                data-testid="upload-section"
-              >
-                <input type="file" ref={fileInputRef} accept="image/*" onChange={handleFileUpload} className="hidden" data-testid="file-upload-input" />
-                {uploadedImage ? (
-                  <div className="space-y-2">
-                    <Check className="w-8 h-8 text-green-500 mx-auto" />
-                    <p className="text-green-600 font-semibold">Photo uploaded! Click to change</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <Upload className="w-8 h-8 text-gray-400 mx-auto" />
-                    <p className="font-semibold text-[#1A1A2E]">Upload Your Pet Photo</p>
-                    <p className="text-sm text-gray-500">Click to upload or drag and drop</p>
-                  </div>
-                )}
+              <div data-testid="upload-section">
+                <OrderUploader value={uploads} onChange={(list) => { setUploads(list); setPreviewOn(true); }} productId={product.id} />
+                {uploads.length === 0 && <p className="text-xs text-gray-500 mt-2">You can also add your photo after paying.</p>}
               </div>
             )}
 

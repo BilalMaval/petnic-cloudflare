@@ -5,6 +5,7 @@ import { stripeClient } from '@/lib/stripe';
 import { priceItems } from '@/lib/pricing';
 import { evaluateCoupon, claimCoupon, releaseCoupon, MSG } from '@/lib/coupons';
 import { completePaidSession } from '@/lib/orders-finalize';
+import { resolveCartUploads } from '@/lib/order-uploads';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,6 +44,9 @@ export async function POST(request) {
       return NextResponse.json({ error: priced.error }, { status: 400 });
     }
     const { lines, subtotal } = priced;
+    // Files the customer already sent for these items (checked, unused).
+    const files = await resolveCartUploads(cart_items);
+    if (!files.ok) return NextResponse.json({ error: files.error }, { status: 400 });
 
     // Coupon: re-evaluated here on the server; the browser's earlier
     // validate call is only a preview.
@@ -76,7 +80,10 @@ export async function POST(request) {
       claimedCouponId = coupon.id;
     }
 
-    const validatedItems = lines.map((l) => ({
+    const validatedItems = lines.map((l, index) => ({
+      requires_photo: !!l.requires_photo,
+      is_digital: !!l.is_digital,
+      uploads: files.uploads[index],
       product_id: l.product_id,
       product_name: l.product_name,
       product_slug: l.product_slug,

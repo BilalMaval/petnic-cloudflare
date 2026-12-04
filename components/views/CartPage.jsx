@@ -109,6 +109,7 @@ const CartPage = () => {
           quantity: item.quantity,
           design_id: item.collection_slug === 'pod' ? (item.design?.id || null) : null,
           variation_option_ids: (item.variations || []).map((v) => v.id),
+          upload_ids: (item.uploads || []).map((u) => u.id),
         })),
         shipping: { required: hasNonDigital, name: '' },
         attribution: getStoredAttribution(),
@@ -142,6 +143,7 @@ const CartPage = () => {
         quantity: item.quantity,
         design_id: item.collection_slug === 'pod' ? (item.design?.id || null) : null,
         variation_option_ids: (item.variations || []).map((v) => v.id),
+        upload_ids: (item.uploads || []).map((u) => u.id),
       }));
 
       const res = await fetch('/api/payments/checkout', {
@@ -233,6 +235,9 @@ const CartPage = () => {
                         </Link>
                         {item.design && (
                           <p className="text-sm text-[#4A4A68] mt-0.5">Style: {item.design.name}</p>
+                        )}
+                        {(item.uploads || []).length > 0 && (
+                          <p className="text-sm text-green-700 mt-0.5" data-testid="cart-item-photo">Photo attached: {item.uploads.map((u) => u.name).join(', ')}</p>
                         )}
                         {(item.variations || []).length > 0 && (
                           <p className="text-sm text-[#4A4A68] mt-0.5">{item.variations.map((v) => v.label).join(', ')}</p>

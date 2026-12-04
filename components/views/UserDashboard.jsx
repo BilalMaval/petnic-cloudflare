@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import RecentOrder, { fetchRecentOrder } from '@/components/RecentOrder';
-import { ShoppingBag, LogOut, Package, DollarSign, Download, Mail } from 'lucide-react';
+import { ShoppingBag, LogOut, Package, DollarSign, Download, Mail, ExternalLink } from 'lucide-react';
 
 // ordersView: used by /account/orders, which guests reach right after paying,
 // so they get an explanation instead of being bounced to the login form.
@@ -103,7 +103,7 @@ export default function UserDashboard({ ordersView = false }) {
           <button onClick={handleLogout} className="flex items-center gap-2 text-sm text-gray-500 hover:text-red-500 transition-colors" data-testid="user-logout-btn"><LogOut className="w-4 h-4" />Sign Out</button>
         </div>
 
-        {recent && !orders.some((o) => o.payment_session_id === recent.sessionId) && (
+        {recent && (
           <div className="mb-8"><RecentOrder order={recent} /></div>
         )}
 
@@ -161,8 +161,11 @@ export default function UserDashboard({ ordersView = false }) {
                       <td className="py-4 px-6 font-mono text-xs">{o.order_id}</td>
                       <td className="py-4 px-6 font-medium">{o.product_name}</td>
                       <td className="py-4 px-6 font-semibold">${parseFloat(o.total).toFixed(2)}</td>
-                      <td className="py-4 px-6"><span className={`px-2.5 py-1 rounded-full text-xs font-medium ${(o.status === 'confirmed' || o.status === 'paid') ? 'bg-green-100 text-green-700' : o.status === 'shipped' ? 'bg-blue-100 text-blue-700' : o.status === 'delivered' ? 'bg-purple-100 text-purple-700' : 'bg-yellow-100 text-yellow-700'}`}>{o.status}</span></td>
-                      <td className="py-4 px-6 text-gray-500">{new Date(o.created_at).toLocaleDateString()}</td>
+                      <td className="py-4 px-6"><span className={`px-2.5 py-1 rounded-full text-xs font-medium ${(o.status === 'confirmed' || o.status === 'paid' || o.status === 'processing') ? 'bg-green-100 text-green-700' : o.status === 'shipped' ? 'bg-blue-100 text-blue-700' : o.status === 'delivered' ? 'bg-purple-100 text-purple-700' : 'bg-yellow-100 text-yellow-700'}`}>{o.status}</span></td>
+                      <td className="py-4 px-6 text-gray-500">{new Date(o.created_at).toLocaleDateString()}
+                        {o.tracking_number && <p className="mt-1 text-xs">{o.tracking_url ? <a href={o.tracking_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-blue-600 font-semibold hover:underline">Track {o.tracking_number}<ExternalLink className="w-3 h-3" /></a> : <>Tracking: {o.tracking_number}</>}</p>}
+                        {o.payment_session_id && !o.is_digital && <a href={`/account/orders?session_id=${encodeURIComponent(o.payment_session_id)}`} className="block mt-1 text-xs text-[#F97316] font-semibold hover:underline">Order details &amp; photos</a>}
+                      </td>
                       <td className="py-4 px-6">
                         {o.downloads?.length ? o.downloads.map((f) => (
                           <a key={f.product_id} href={`/api/orders/download?session_id=${encodeURIComponent(o.payment_session_id)}&product_id=${encodeURIComponent(f.product_id)}`} download title={f.title} className="inline-flex items-center gap-1 mr-3 text-green-700 font-semibold hover:underline whitespace-nowrap">

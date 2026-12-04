@@ -2,6 +2,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { CheckCircle, Download } from 'lucide-react';
+import OrderProgress from '@/components/OrderProgress';
 
 // The order a customer has just paid for, identified by the private checkout
 // reference in the link (the same one the success page and the download links
@@ -44,6 +45,7 @@ export default function RecentOrder({ order }) {
           );
         })}
       </div>
+      <OrderProgress fulfillment={order.fulfillment} sessionId={order.sessionId} />
       {order.customer_email && (
         <p className="text-sm text-[#4A4A68] mt-4">Your confirmation goes to <strong>{order.customer_email}</strong>. Check your spam folder if you don&apos;t see it.</p>
       )}

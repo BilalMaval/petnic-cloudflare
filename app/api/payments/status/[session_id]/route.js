@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
-import { stripeClient } from '@/lib/stripe';
+import { stripeClient, stripeSessionDetails } from '@/lib/stripe';
 import { completePaidSession, expireSession, listDownloadableFiles } from '@/lib/orders-finalize';
+import { customerOrderView } from '@/lib/fulfillment';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,7 @@ export async function GET(_request, { params }) {
         customer_email: tx.user_email || null,
         items,
         files: paid ? await listDownloadableFiles(items) : [],
+        fulfillment: paid ? await customerOrderView(session_id).catch(() => null) : null,
         coupon: tx.metadata?.coupon ? { code: tx.metadata.coupon.code, discount: tx.metadata.coupon.discount } : null,
       });
     }
@@ -77,7 +79,7 @@ export async function GET(_request, { params }) {
       if (status === 'expired') {
         await expireSession(session_id);
       } else {
-        await completePaidSession(session_id, { status, paymentStatus, customerEmail });
+        await completePaidSession(session_id, { status, paymentStatus, customerEmail, details: stripeSessionDetails(session) });
       }
     } catch (dbErr) {
       console.error('payment status db update failed:', dbErr);
@@ -88,6 +90,7 @@ export async function GET(_request, { params }) {
     let items = [];
     let files = [];
     let coupon = null;
+    let fulfillment = null;
     if (paymentStatus === 'paid') {
       try {
         const { data: txRow } = await supabase
@@ -98,6 +101,7 @@ export async function GET(_request, { params }) {
         items = txRow?.metadata?.items || [];
         files = await listDownloadableFiles(items);
         coupon = txRow?.metadata?.coupon ? { code: txRow.metadata.coupon.code, discount: txRow.metadata.coupon.discount } : null;
+        fulfillment = await customerOrderView(session_id).catch(() => null);
       } catch (itemsErr) {
         console.error('Failed to load items for analytics:', itemsErr);
       }
@@ -113,6 +117,7 @@ export async function GET(_request, { params }) {
       items,
       files,
       coupon,
+      fulfillment,
     });
   } catch (error) {
     console.error('Status check error:', error);

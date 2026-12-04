@@ -1,5 +1,6 @@
 "use client";
 import React, { useState, useRef } from 'react';
+import OrderUploader from '@/components/OrderUploader';
 import { CUSTOM_PRODUCTS as productTypes, CUSTOM_SIZE_MAX_LENGTH, customListPrice, customSalePrice } from '@/lib/custom-products';
 import { Upload, Image, Palette, Eye, ArrowRight, Check, RotateCcw, ZoomIn, Move, Layers, Sparkles, Loader2, X, Download, AlertCircle, CreditCard, Shield } from 'lucide-react';
 
@@ -28,6 +29,8 @@ const CustomizePage = () => {
   const [petDescription, setPetDescription] = useState('');
   const [showCheckout, setShowCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
+  // Photos sent with the order (saved privately; shown to us with the order).
+  const [orderPhotos, setOrderPhotos] = useState([]);
   const [processing, setProcessing] = useState(false);
   const [checkoutForm, setCheckoutForm] = useState({ name: '', email: '', address: '', city: '', state: '', zip: '', country: '' });
   const fileInputRef = useRef(null);
@@ -129,6 +132,7 @@ const CustomizePage = () => {
           size: finalSize,
           customSize,
           petDescription,
+          uploadIds: orderPhotos.map((p) => p.id),
           customer: { name: checkoutForm.name, email: checkoutForm.email },
           shipping: { line1: checkoutForm.address, city: checkoutForm.city, state: checkoutForm.state, postal_code: checkoutForm.zip, country: checkoutForm.country },
         }),
@@ -464,7 +468,8 @@ const CustomizePage = () => {
                 <input type="text" required placeholder="ZIP / Postal Code" value={checkoutForm.zip} onChange={e => setCheckoutForm(f => ({...f, zip: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#F97316] outline-none" />
                 <input type="text" required placeholder="Country" value={checkoutForm.country} onChange={e => setCheckoutForm(f => ({...f, country: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#F97316] outline-none" />
               </div>
-              <p className="text-sm text-[#4A4A68] bg-orange-50 rounded-xl p-3">After payment, reply to your confirmation email with 1&ndash;3 clear photos of your pet so our artists can start.</p>
+              <OrderUploader value={orderPhotos} onChange={setOrderPhotos} compact title="Add 1-3 clear photos of your pet" hint="JPG, PNG, WebP, HEIC or PDF, up to 15 MB each" />
+              {orderPhotos.length === 0 && <p className="text-xs text-gray-500">No photo yet? You can add it after paying.</p>}
               {checkoutError && <p role="alert" className="text-sm text-red-600" data-testid="checkout-error">{checkoutError}</p>}
               <button type="submit" data-testid="pay-now-button" disabled={processing} className="w-full flex items-center justify-center gap-2 bg-[#F97316] text-white py-4 rounded-xl font-bold text-base hover:bg-[#EA6C10] transition-all disabled:opacity-50">
                 <CreditCard className="w-5 h-5" />{processing ? 'Opening secure payment...' : `Continue to Payment — $${discountedPrice()}`}

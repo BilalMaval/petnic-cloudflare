@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
-import { Truck, Download, Search, Calendar, Filter, Package, DollarSign, ShoppingBag } from 'lucide-react';
+import { Truck, Download, Search, Calendar, Filter, Package, DollarSign, ShoppingBag, Camera, AlertCircle } from 'lucide-react';
+import OrderDetail from './OrderDetail';
 
 export default function OrdersManager({ token }) {
   const [orders, setOrders] = useState([]);
@@ -9,6 +10,7 @@ export default function OrdersManager({ token }) {
   const [typeFilter, setTypeFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [dateRange, setDateRange] = useState('all');
+  const [openId, setOpenId] = useState(null);
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
   const load = () => {
@@ -148,6 +150,7 @@ export default function OrdersManager({ token }) {
           <option value="pending">Pending</option>
           <option value="paid">Paid</option>
           <option value="confirmed">Confirmed</option>
+          <option value="processing">In production</option>
           <option value="shipped">Shipped</option>
           <option value="delivered">Delivered</option>
           <option value="cancelled">Cancelled</option>
@@ -218,16 +221,22 @@ export default function OrdersManager({ token }) {
                   </td>
                   <td className="py-3 px-4">
                     <span className={`px-2 py-1 rounded-full text-xs font-medium ${(o.status === 'confirmed' || o.status === 'paid') ? 'bg-green-100 text-green-700' : o.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : o.status === 'shipped' ? 'bg-blue-100 text-blue-700' : o.status === 'delivered' ? 'bg-purple-100 text-purple-700' : 'bg-red-100 text-red-700'}`}>{o.status}</span>
+                    {o.wants_photo && o.file_count === 0 && <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-red-600" data-testid="badge-no-photo"><AlertCircle className="w-3 h-3" />No photo yet</p>}
+                    {o.file_count > 0 && <p className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${o.files_rejected ? 'text-red-600' : o.files_unchecked ? 'text-orange-600' : 'text-green-700'}`} data-testid="badge-files"><Camera className="w-3 h-3" />{o.file_count} file{o.file_count === 1 ? '' : 's'}{o.files_unchecked ? ` · ${o.files_unchecked} to check` : ''}{o.files_rejected ? ' · new photo requested' : ''}</p>}
+                    {!o.is_digital && !o.shipping_address?.line1 && <p className="mt-1 text-[11px] font-semibold text-red-600">No address</p>}
+                    {o.tracking_number && <p className="mt-1 text-[11px] text-blue-600">Tracking: {o.tracking_number}</p>}
                     {o.cj_order_id && (
                       <p className="text-xs text-purple-600 mt-1">CJ: {o.cj_order_id}</p>
                     )}
                   </td>
                   <td className="py-3 px-4 text-xs text-gray-500">{new Date(o.created_at).toLocaleDateString()}</td>
                   <td className="py-3 px-4 text-right">
+                    <button onClick={() => setOpenId(o.id)} className="mr-2 text-xs font-semibold text-[#F97316] border border-[#F97316] rounded px-2 py-1 hover:bg-orange-50" data-testid={`open-order-${o.order_id}`}>Details</button>
                     <select value={o.status} onChange={e => updateStatus(o.id, e.target.value)} className="text-xs border border-gray-200 rounded px-2 py-1 outline-none">
                       <option value="pending">Pending</option>
                       <option value="paid">Paid</option>
                       <option value="confirmed">Confirmed</option>
+                      <option value="processing">In production</option>
                       <option value="shipped">Shipped</option>
                       <option value="delivered">Delivered</option>
                       <option value="cancelled">Cancelled</option>
@@ -240,6 +249,7 @@ export default function OrdersManager({ token }) {
           </table>
         </div>
       </div>
+      {openId && <OrderDetail token={token} orderId={openId} onClose={() => setOpenId(null)} onChanged={load} />}
     </div>
   );
 }
