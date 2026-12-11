@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import ProductDetailClient from '@/components/ProductDetail';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import Script from 'next/script';
+import { plainDescription } from '@/lib/description';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.petnicstudio.com';
 
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }) {
   const title = product?.meta_title || `${name} - Custom Pet Product | Petnic Studio`;
   const description =
     product?.meta_description ||
-    product?.description?.slice(0, 155) ||
+    plainDescription(product?.description, 155) ||
     `Shop ${name} at Petnic Studio. Custom personalized pet products with free shipping over $50.`;
   const canonicalUrl = `${SITE_URL}/product/${slug}`;
 
@@ -72,7 +73,7 @@ export default async function ProductPage({ params }) {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
-    description: product.meta_description || product.description,
+    description: product.meta_description || plainDescription(product.description, 500),
     image: productImages.length > 0 ? productImages : undefined,
     url: `${SITE_URL}/product/${slug}`,
     sku: product.id,

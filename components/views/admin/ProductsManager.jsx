@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, X, Upload, Search, Grid, List, Package, Download, Truck, Star, Eye, Image as ImageIcon, Sliders, Sparkles, FolderTree } from 'lucide-react';
 import { uploadAdminFile } from '@/lib/admin-upload';
+import DescriptionEditor from './DescriptionEditor';
 
 const COLLECTIONS = [
   { slug: 'pod', name: 'Print on Demand' },
@@ -289,7 +290,7 @@ export default function ProductsManager({ token }) {
                 </div>
                 <div><label className="text-sm font-medium text-gray-700 mb-1 block">Price *</label><input required type="number" step="0.01" value={form.price} onChange={e => setForm(f => ({...f, price: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-[#F97316]" /></div>
                 <div><label className="text-sm font-medium text-gray-700 mb-1 block">Original Price</label><input type="number" step="0.01" value={form.original_price} onChange={e => setForm(f => ({...f, original_price: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-lg outline-none" /></div>
-                <div className="col-span-2"><label className="text-sm font-medium text-gray-700 mb-1 block">Description</label><textarea rows={3} value={form.description} onChange={e => setForm(f => ({...f, description: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-[#F97316]" /></div>
+                <div className="col-span-2"><label className="text-sm font-medium text-gray-700 mb-1 block">Description</label><DescriptionEditor value={form.description} onChange={(description) => setForm(f => ({...f, description}))} /></div>
                 <div><label className="text-sm font-medium text-gray-700 mb-1 block">Badge</label><input value={form.badge} onChange={e => setForm(f => ({...f, badge: e.target.value}))} placeholder="e.g. Best Seller, New" className="w-full p-3 border border-gray-200 rounded-lg outline-none" /></div>
                 <div><label className="text-sm font-medium text-gray-700 mb-1 block">Product Image</label>
                   <div className="flex gap-2">

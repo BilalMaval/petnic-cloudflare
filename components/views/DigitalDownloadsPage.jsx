@@ -5,6 +5,7 @@ import { CardRating } from '@/components/reviews/Stars';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { Star, ShoppingCart, Download, FileText, Search, Loader2 } from 'lucide-react';
+import { plainDescription } from '@/lib/description';
 
 const DigitalDownloadsPage = () => {
   const [products, setProducts] = useState([]);
@@ -115,7 +116,7 @@ const DigitalDownloadsPage = () => {
                 <div className="p-6">
                   <p className="text-xs font-semibold text-[#F97316] uppercase tracking-wider mb-2">{p.categories?.name || 'Digital'}</p>
                   <h3 className="text-lg font-bold text-[#1A1A2E] mb-2 line-clamp-1" style={{ fontFamily: 'Playfair Display, serif' }}>{p.name}</h3>
-                  <p className="text-sm text-[#4A4A68] mb-4 line-clamp-2">{p.description}</p>
+                  <p className="text-sm text-[#4A4A68] mb-4 line-clamp-2">{plainDescription(p.description)}</p>
                   {(p.file_format || p.file_size) && (
                     <div className="flex gap-3 mb-4 text-xs text-gray-500">
                       {p.file_format && <span className="flex items-center gap-1"><FileText className="w-3 h-3" />{p.file_format}</span>}

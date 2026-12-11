@@ -11,6 +11,7 @@ import { useCart, buildCartItemId } from '@/lib/cart-context';
 import { trackViewItem, trackAddToCart, trackBeginCheckout, getStoredAttribution } from '@/lib/analytics';
 import CouponBox from '@/components/CouponBox';
 import PayPalCheckout from '@/components/PayPalCheckout';
+import ProductDescription from '@/components/ProductDescription';
 
 // Default reference designs for POD products
 const defaultReferenceDesigns = [
@@ -384,7 +385,7 @@ const ProductDetail = ({ product, related = [] }) => {
                 {product.original_price && <span className="text-xl text-gray-400 line-through">${product.original_price}</span>}
                 {discount > 0 && <span className="text-sm font-semibold text-green-600 bg-green-50 px-3 py-1 rounded-full">Save ${(product.original_price - product.price).toFixed(2)}</span>}
               </div>
-              <p className="text-[#4A4A68] leading-relaxed">{product.description}</p>
+              <ProductDescription text={product.description} />
             </div>
 
             {/* Digital Product Info */}

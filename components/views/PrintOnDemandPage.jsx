@@ -5,6 +5,7 @@ import { CardRating } from '@/components/reviews/Stars';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { Search, Star, ArrowRight, Sparkles, Palette, Frame, Image as ImageIcon, Home, Shirt, Package } from 'lucide-react';
+import { plainDescription } from '@/lib/description';
 
 const categories = [
   { id: 'all', name: 'All', slug: 'all', icon: Sparkles },
@@ -154,7 +155,7 @@ const PrintOnDemandPage = () => {
                   <h3 className="font-bold text-[#1A1A2E] mb-2 group-hover:text-[#F97316] transition-colors line-clamp-2" style={{ fontFamily: 'Playfair Display, serif' }}>
                     {product.name}
                   </h3>
-                  <p className="text-sm text-[#4A4A68] mb-3 line-clamp-2">{product.description}</p>
+                  <p className="text-sm text-[#4A4A68] mb-3 line-clamp-2">{plainDescription(product.description)}</p>
                   <div className="flex items-center justify-between">
                     <div className="flex items-baseline gap-2">
                       <span className="text-xl font-bold text-[#1A1A2E]">${product.price?.toFixed(2)}</span>
