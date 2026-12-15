@@ -5,16 +5,20 @@ import OrderUploader from '@/components/OrderUploader';
 
 const STEPS = [['paid', 'Paid'], ['processing', 'In production'], ['shipped', 'Shipped'], ['delivered', 'Delivered']];
 // Older or alternative statuses map onto the same four steps.
-const STEP_OF = { pending: 0, paid: 0, confirmed: 0, processing: 1, shipped: 2, delivered: 3 };
+const STEP_OF = { pending: 0, paid: 0, confirmed: 0, processing: 1, in_production: 1, approved: 1, shipped: 2, delivered: 3 };
+// Photo-personalized orders add the photo check, artwork and your approval.
+const PROOF_STEPS = [['photo', 'Photo check'], ['art', 'Artwork'], ['approve', 'Your approval'], ['production', 'In production'], ['shipped', 'Shipped'], ['delivered', 'Delivered']];
+const PROOF_STEP_OF = { pending: 0, paid: 0, confirmed: 0, photo_review: 0, photo_reupload_requested: 0, art_in_progress: 1, revision_requested: 1, proof_sent: 2, approved: 3, in_production: 3, processing: 3, shipped: 4, delivered: 5 };
 
 // Where a customer's order stands, its tracking, and the files they sent.
 // `sessionId` lets them add a photo to an order they have already paid for.
 export default function OrderProgress({ fulfillment, sessionId, onFilesChanged }) {
   const [added, setAdded] = useState([]);
   if (!fulfillment) return null;
-  const { status, statusLabel, carrier, trackingNumber, trackingUrl, needsPhoto, wantsPhoto, files = [] } = fulfillment;
+  const { status, statusLabel, carrier, trackingNumber, trackingUrl, needsPhoto, wantsPhoto, proofFlow, proofLink, files = [] } = fulfillment;
   const stopped = status === 'cancelled' || status === 'refunded';
-  const current = STEP_OF[status] ?? 0;
+  const steps = proofFlow ? PROOF_STEPS : STEPS;
+  const current = (proofFlow ? PROOF_STEP_OF : STEP_OF)[status] ?? 0;
   const rejected = files.filter((f) => f.needsNew);
 
   return (
@@ -25,7 +29,7 @@ export default function OrderProgress({ fulfillment, sessionId, onFilesChanged }
         <p className="text-sm font-semibold text-red-600" data-testid="order-stopped">This order is {statusLabel?.toLowerCase()}.</p>
       ) : (
         <ol className="flex items-start" aria-label="Order progress">
-          {STEPS.map(([key, label], i) => (
+          {steps.map(([key, label], i) => (
             <li key={key} className="flex-1 text-center relative" aria-current={i === current ? 'step' : undefined}>
               {i > 0 && <span className={`absolute top-3 right-1/2 w-full h-0.5 ${i <= current ? 'bg-green-500' : 'bg-gray-200'}`} aria-hidden="true" />}
               <span className={`relative z-10 inline-flex w-6 h-6 rounded-full items-center justify-center text-xs ${i <= current ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-500'}`}>{i <= current ? <Check className="w-3.5 h-3.5" /> : i + 1}</span>
@@ -34,6 +38,15 @@ export default function OrderProgress({ fulfillment, sessionId, onFilesChanged }
           ))}
         </ol>
       )}
+
+      {proofFlow && proofLink && !stopped && (
+        <div className="flex flex-wrap items-center gap-3 bg-orange-50 border border-orange-100 rounded-xl p-3" data-testid="proof-ready">
+          <div className="flex-1 min-w-0 text-sm"><p className="font-semibold text-[#1A1A2E]">Your artwork proof is ready</p><p className="text-[#4A4A68]">Nothing is printed until you approve it.</p></div>
+          <a href={proofLink} className="bg-[#F97316] text-white text-sm font-semibold px-4 py-2 rounded-lg hover:bg-[#EA6C10]">Review my proof</a>
+        </div>
+      )}
+      {proofFlow && status === 'revision_requested' && !stopped && <p className="text-sm text-[#4A4A68] bg-gray-50 rounded-xl p-3" data-testid="revision-note">We have your notes and are working on a new version. We will email you when it is ready.</p>}
+      {proofFlow && status === 'art_in_progress' && !stopped && <p className="text-sm text-[#4A4A68] bg-gray-50 rounded-xl p-3">Your artist is working on your artwork. We will email you a proof to approve.</p>}
 
       {(trackingNumber || trackingUrl) && (
         <div className="flex flex-wrap items-center gap-3 bg-blue-50 rounded-xl p-3" data-testid="tracking-box">

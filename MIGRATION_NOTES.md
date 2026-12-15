@@ -48,3 +48,14 @@ Live Stripe and PayPal webhooks must keep targeting `petnicstudio.com`. At domai
 
 ## Rollback
 Nothing here touches production. Delete the Worker, R2 bucket and D1 database, or simply don't merge the branch.
+
+## Proofs, reminders and the hourly timer
+
+- Database: run `proofs-migration.sql`, then `proofs-phase2-migration.sql` (both only add things).
+- `custom-worker.js` is the Worker entry (`main` in `wrangler.jsonc`): it serves the OpenNext app and adds an
+  hourly Cron Trigger (`0 * * * *`). The timer calls `/api/cron/proofs` through the self-reference binding with a
+  token derived from `SUPABASE_SERVICE_ROLE_KEY`, so no extra secret is needed.
+- The hourly job sends the 48h/96h proof reminders, the 3-day photo reminder, flags orders after 7 days without
+  an answer, and sends the review request 7 days after delivery. It never approves, cancels or refunds.
+- Admin: Orders -> "Send due reminders" runs the same job on demand.
+- Local test of the timer: `npx wrangler dev --test-scheduled`, then open `/__scheduled?cron=0+*+*+*+*`.

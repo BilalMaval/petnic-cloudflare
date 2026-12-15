@@ -5,6 +5,7 @@ import { isUuid } from '@/lib/coupons';
 import { listOrderFiles, logEvent, isMissingTable } from '@/lib/order-uploads';
 import { updateOrder, sendNewPhotoEmail, resolveDigital } from '@/lib/fulfillment';
 import { refreshFromProvider } from '@/lib/order-provider';
+import { onPhotoReviewed } from '@/lib/proofs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -91,7 +92,8 @@ export async function PATCH(request, { params }) {
         emailed = sent.success;
         await logEvent(id, 'email', sent.success ? 'Asked the customer for a new photo' : `Photo request email failed: ${sent.error}`, actor);
       }
-      return NextResponse.json({ success: true, emailed });
+      const flow = body.review === 'pending' ? { moved: null } : await onPhotoReviewed({ orderId: id, review: body.review, actor });
+      return NextResponse.json({ success: true, emailed, moved: flow.moved });
     }
     const result = await updateOrder(id, {
       status: body.status, carrier: body.carrier, trackingNumber: body.trackingNumber,

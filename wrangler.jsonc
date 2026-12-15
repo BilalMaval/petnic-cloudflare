@@ -1,7 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "petnic-cloudflare",
-  "main": ".open-next/worker.js",
+  // custom-worker.js wraps the OpenNext worker and adds the hourly timer.
+  "main": "custom-worker.js",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -9,6 +10,9 @@
     "binding": "ASSETS"
   },
   "observability": { "enabled": true },
+
+  // Every hour: proof reminders, "no reply" flags and review requests.
+  "triggers": { "crons": ["0 * * * *"] },
 
   // Image optimisation for next/image (Cloudflare Images binding).
   "images": { "binding": "IMAGES" },

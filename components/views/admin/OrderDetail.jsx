@@ -1,8 +1,11 @@
 "use client";
 import React, { useState, useEffect, useCallback } from 'react';
 import { AlertCircle, CheckCircle2, Copy, Download, ExternalLink, FileText, Loader2, RefreshCw, Truck, X, XCircle } from 'lucide-react';
+import { STATUSES as ORDER_STATUSES, STATUS_LABELS, usesProofFlow } from '@/lib/order-statuses';
+import ProofsPanel from './ProofsPanel';
 
-const STATUSES = [['pending', 'Pending payment'], ['paid', 'Paid'], ['confirmed', 'Confirmed'], ['processing', 'In production'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['refunded', 'Refunded']];
+const STATUSES = ORDER_STATUSES.map((v) => [v, STATUS_LABELS[v]]);
+const MIN_SIDE = 1500; // pixels on the short side that print well at 11x14
 const CARRIERS = [['', 'Choose carrier'], ['usps', 'USPS'], ['ups', 'UPS'], ['fedex', 'FedEx'], ['dhl', 'DHL'], ['royalmail', 'Royal Mail'], ['canadapost', 'Canada Post'], ['other', 'Other']];
 const field = 'w-full p-2.5 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-[#F97316] bg-white';
 const when = (v) => (v ? new Date(v).toLocaleString() : '');
@@ -32,7 +35,9 @@ export default function OrderDetail({ token, orderId, onClose, onChanged }) {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || 'Could not load the order');
       setData(body);
-      setForm((f) => f || {
+      // Keep what the admin is typing, but always show the order's real status
+      // (it also changes by itself: photo approved, proof sent, customer decides).
+      setForm((f) => f ? { ...f, status: body.order.status } : {
         status: body.order.status, carrier: body.order.carrier || '', trackingNumber: body.order.tracking_number || '',
         trackingUrl: '', internalNote: body.order.internal_note || '', notify: true,
       });
@@ -175,7 +180,8 @@ export default function OrderDetail({ token, orderId, onClose, onChanged }) {
                       ) : <div className="h-44 bg-gray-100 flex flex-col items-center justify-center text-gray-400"><FileText className="w-10 h-10" /><span className="text-xs mt-1">{f.mime_type === 'application/pdf' ? 'PDF' : 'Preview not available'}</span></div>}
                       <div className="p-3 space-y-2">
                         <p className="text-sm font-medium text-[#1A1A2E] break-all">{f.original_name}</p>
-                        <p className="text-xs text-gray-400">{f.size_bytes ? `${(f.size_bytes / 1048576).toFixed(1)} MB` : ''} {f.review_status === 'approved' ? '· Approved' : f.review_status === 'needs_new' ? '· New photo requested' : '· Not checked'}</p>
+                        {f.width && f.height && Math.min(f.width, f.height) < MIN_SIDE && <p className="text-xs font-semibold text-amber-700 bg-amber-50 rounded px-2 py-1" data-testid="low-res">Low resolution: {f.width}×{f.height} px (about {MIN_SIDE} px on the short side prints best)</p>}
+                        <p className="text-xs text-gray-400">{f.width && f.height ? `${f.width}×${f.height} px · ` : ''}{f.size_bytes ? `${(f.size_bytes / 1048576).toFixed(1)} MB` : ''} {f.review_status === 'approved' ? '· Approved' : f.review_status === 'needs_new' ? '· New photo requested' : '· Not checked'}</p>
                         {f.admin_note && <p className="text-xs text-red-600">{f.admin_note}</p>}
                         <div className="flex flex-wrap gap-2">
                           {f.downloadUrl && <a href={f.downloadUrl} className="flex items-center gap-1 border border-gray-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold"><Download className="w-3.5 h-3.5" />Download</a>}
@@ -188,6 +194,12 @@ export default function OrderDetail({ token, orderId, onClose, onChanged }) {
                 </div>
               )}
             </Section>
+
+            {(usesProofFlow(o) || o.wants_photo || o.revision_count > 0) && (
+              <Section title="Artwork / Proofs">
+                <ProofsPanel token={token} orderId={orderId} order={o} onChanged={() => { load(); onChanged?.(); }} />
+              </Section>
+            )}
 
             <Section title="Fulfillment">
               <form onSubmit={save} className="space-y-3" data-testid="fulfillment-form">

@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Truck, Download, Search, Calendar, Filter, Package, DollarSign, ShoppingBag, Camera, AlertCircle } from 'lucide-react';
 import OrderDetail from './OrderDetail';
+import { STATUSES as ORDER_STATUSES, STATUS_LABELS, WAITING_ON_ME, WAITING_ON_CUSTOMER } from '@/lib/order-statuses';
 
 export default function OrdersManager({ token }) {
   const [orders, setOrders] = useState([]);
@@ -11,6 +12,8 @@ export default function OrdersManager({ token }) {
   const [search, setSearch] = useState('');
   const [dateRange, setDateRange] = useState('all');
   const [openId, setOpenId] = useState(null);
+  const [queue, setQueue] = useState('all'); // all | me | customer
+  const [jobs, setJobs] = useState(null);       // result of "Send due reminders"
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
   const load = () => {
@@ -34,6 +37,10 @@ export default function OrdersManager({ token }) {
       );
     }
     
+    // "Waiting on me" / "Waiting on customer"
+    if (queue === 'me') filtered = filtered.filter(o => WAITING_ON_ME.includes(o.status));
+    if (queue === 'customer') filtered = filtered.filter(o => WAITING_ON_CUSTOMER.includes(o.status));
+
     // Type filter
     if (typeFilter !== 'all') {
       switch(typeFilter) {
@@ -60,7 +67,24 @@ export default function OrdersManager({ token }) {
     }
     
     setFilteredOrders(filtered);
-  }, [orders, search, typeFilter, dateRange]);
+  }, [orders, search, typeFilter, dateRange, queue]);
+
+  // Runs the hourly reminder job right now (the timer does the same every hour).
+  const runReminders = async () => {
+    setJobs({ busy: true });
+    try {
+      const due = await (await fetch('/api/admin/reminders', { headers })).json();
+      const n = (due.proofReminders || 0) + (due.photoReminders || 0) + (due.reviewRequests || 0) + (due.proofFlagged || 0) + (due.photoFlagged || 0);
+      if (due.errors?.length) return setJobs({ error: due.errors[0] });
+      if (n === 0) return setJobs({ text: 'Nothing is due right now. The timer checks every hour.' });
+      if (!window.confirm(`Send ${due.proofReminders + due.photoReminders} reminder(s), ${due.reviewRequests} review request(s) and flag ${due.proofFlagged + due.photoFlagged} order(s) now?`)) return setJobs(null);
+      const res = await (await fetch('/api/admin/reminders', { method: 'POST', headers })).json();
+      setJobs(res.errors?.length ? { error: res.errors[0] } : { text: `Done: ${res.proofReminders + res.photoReminders} reminder(s), ${res.reviewRequests} review request(s), ${res.proofFlagged + res.photoFlagged} flagged.` });
+      load();
+    } catch {
+      setJobs({ error: 'Could not run the reminders. Please try again.' });
+    }
+  };
 
   const updateStatus = async (id, status) => {
     await fetch('/api/admin/orders', { method: 'PUT', headers, body: JSON.stringify({ id, status }) });
@@ -132,6 +156,22 @@ export default function OrdersManager({ token }) {
         </div>
       </div>
 
+      {/* Who is the order waiting on? */}
+      <div className="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Orders by who they are waiting on" data-testid="queue-tabs">
+        {[
+          ['all', 'All orders', null],
+          ['me', 'Waiting on me', orders.filter((o) => WAITING_ON_ME.includes(o.status)).length],
+          ['customer', 'Waiting on customer', orders.filter((o) => WAITING_ON_CUSTOMER.includes(o.status)).length],
+        ].map(([key, label, count]) => (
+          <button key={key} role="tab" aria-selected={queue === key} onClick={() => setQueue(key)} data-testid={`queue-${key}`}
+            className={`px-4 py-2 rounded-full text-sm font-semibold border ${queue === key ? 'bg-[#F97316] text-white border-[#F97316]' : 'bg-white text-gray-600 border-gray-200 hover:border-[#F97316]'}`}>
+            {label}{count !== null ? ` (${count})` : ''}
+          </button>
+        ))}
+        <button onClick={runReminders} disabled={jobs?.busy} className="ml-auto px-4 py-2 rounded-full text-sm font-semibold border border-gray-200 bg-white text-gray-600 hover:border-[#F97316] disabled:opacity-50" data-testid="run-reminders">{jobs?.busy ? 'Checking…' : 'Send due reminders'}</button>
+      </div>
+      {jobs && !jobs.busy && <p role="status" className={`text-sm mb-4 ${jobs.error ? 'text-red-600' : 'text-gray-600'}`} data-testid="reminders-result">{jobs.error || jobs.text}</p>}
+
       {/* Search & Filters */}
       <div className="flex flex-col lg:flex-row gap-4 mb-6">
         <div className="relative flex-1">
@@ -147,14 +187,7 @@ export default function OrdersManager({ token }) {
         </div>
         <select value={filter} onChange={e => setFilter(e.target.value)} className="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm outline-none min-w-[140px]" data-testid="status-filter">
           <option value="all">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="paid">Paid</option>
-          <option value="confirmed">Confirmed</option>
-          <option value="processing">In production</option>
-          <option value="shipped">Shipped</option>
-          <option value="delivered">Delivered</option>
-          <option value="cancelled">Cancelled</option>
-          <option value="refunded">Refunded</option>
+          {ORDER_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
         </select>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm outline-none min-w-[140px]" data-testid="type-filter">
           <option value="all">All Types</option>
@@ -220,7 +253,7 @@ export default function OrdersManager({ token }) {
                     </div>
                   </td>
                   <td className="py-3 px-4">
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${(o.status === 'confirmed' || o.status === 'paid') ? 'bg-green-100 text-green-700' : o.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : o.status === 'shipped' ? 'bg-blue-100 text-blue-700' : o.status === 'delivered' ? 'bg-purple-100 text-purple-700' : 'bg-red-100 text-red-700'}`}>{o.status}</span>
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${(o.status === 'confirmed' || o.status === 'paid') ? 'bg-green-100 text-green-700' : o.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : o.status === 'shipped' ? 'bg-blue-100 text-blue-700' : o.status === 'delivered' ? 'bg-purple-100 text-purple-700' : 'bg-red-100 text-red-700'}`}>{STATUS_LABELS[o.status] || o.status}</span>
                     {o.wants_photo && o.file_count === 0 && <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-red-600" data-testid="badge-no-photo"><AlertCircle className="w-3 h-3" />No photo yet</p>}
                     {o.file_count > 0 && <p className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${o.files_rejected ? 'text-red-600' : o.files_unchecked ? 'text-orange-600' : 'text-green-700'}`} data-testid="badge-files"><Camera className="w-3 h-3" />{o.file_count} file{o.file_count === 1 ? '' : 's'}{o.files_unchecked ? ` · ${o.files_unchecked} to check` : ''}{o.files_rejected ? ' · new photo requested' : ''}</p>}
                     {!o.is_digital && !o.shipping_address?.line1 && <p className="mt-1 text-[11px] font-semibold text-red-600">No address</p>}
@@ -233,14 +266,7 @@ export default function OrdersManager({ token }) {
                   <td className="py-3 px-4 text-right">
                     <button onClick={() => setOpenId(o.id)} className="mr-2 text-xs font-semibold text-[#F97316] border border-[#F97316] rounded px-2 py-1 hover:bg-orange-50" data-testid={`open-order-${o.order_id}`}>Details</button>
                     <select value={o.status} onChange={e => updateStatus(o.id, e.target.value)} className="text-xs border border-gray-200 rounded px-2 py-1 outline-none">
-                      <option value="pending">Pending</option>
-                      <option value="paid">Paid</option>
-                      <option value="confirmed">Confirmed</option>
-                      <option value="processing">In production</option>
-                      <option value="shipped">Shipped</option>
-                      <option value="delivered">Delivered</option>
-                      <option value="cancelled">Cancelled</option>
-                      <option value="refunded">Refunded</option>
+                      {ORDER_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
                     </select>
                   </td>
                 </tr>
