@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, X, Upload, Search, Grid, List, Package, Download, Truck, Star, Eye, Image as ImageIcon, Sliders, Sparkles, FolderTree } from 'lucide-react';
 import { uploadAdminFile } from '@/lib/admin-upload';
 import DescriptionEditor from './DescriptionEditor';
+import GalleryEditor from './GalleryEditor';
 
 const COLLECTIONS = [
   { slug: 'pod', name: 'Print on Demand' },
@@ -108,18 +109,6 @@ export default function ProductsManager({ token }) {
     e.target.value = ''; // lets the same file be picked again after a failure
     const url = await uploadAdminFile(file, token);
     if (url) setForm(f => ({ ...f, download_file_url: url }));
-  };
-
-  const handleGalleryUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = ''; // lets the same file be picked again after a failure
-    const url = await uploadAdminFile(file, token);
-    if (url) setForm(f => ({ ...f, gallery_urls: [...(f.gallery_urls || []), url] }));
-  };
-
-  const removeGalleryImage = (index) => {
-    setForm(f => ({ ...f, gallery_urls: f.gallery_urls.filter((_, i) => i !== index) }));
   };
 
   const resetForm = () => setForm(emptyForm());
@@ -314,45 +303,13 @@ export default function ProductsManager({ token }) {
                       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_free} onChange={e => setForm(f => ({...f, is_free: e.target.checked}))} className="rounded" />Free Download (no payment required)</label>
                     </div>
                     {/* Gallery Images for Digital Downloads */}
-                    <div className="col-span-2 bg-blue-50 rounded-lg p-4">
-                      <h4 className="text-sm font-semibold text-blue-800 mb-3 flex items-center gap-2"><ImageIcon className="w-4 h-4" />Product Gallery Images</h4>
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        {(form.gallery_urls || []).map((url, idx) => (
-                          <div key={idx} className="relative group">
-                            <img src={url} alt={`Gallery ${idx + 1}`} className="w-20 h-20 object-cover rounded-lg border-2 border-blue-200" />
-                            <button type="button" onClick={() => removeGalleryImage(idx)} className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><X className="w-3 h-3" /></button>
-                          </div>
-                        ))}
-                        <label className="w-20 h-20 border-2 border-dashed border-blue-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 hover:bg-blue-100 transition-colors">
-                          <Plus className="w-5 h-5 text-blue-500" />
-                          <span className="text-[10px] text-blue-500 mt-1">Add</span>
-                          <input type="file" accept="image/*" onChange={handleGalleryUpload} className="hidden" />
-                        </label>
-                      </div>
-                      <p className="text-xs text-blue-600">Add multiple images to showcase your digital product from different angles</p>
-                    </div>
+                    <div className="col-span-2"><GalleryEditor urls={form.gallery_urls} onChange={(gallery_urls) => setForm(f => ({...f, gallery_urls}))} token={token} theme="blue" description="Add multiple images to showcase your digital product from different angles." /></div>
                   </>
                 )}
 
                 {/* Print on Demand fields - Gallery */}
                 {currentCollection?.slug === 'pod' && (
-                  <div className="col-span-2 bg-orange-50 rounded-lg p-4">
-                    <h4 className="text-sm font-semibold text-orange-800 mb-3 flex items-center gap-2"><ImageIcon className="w-4 h-4" />Product Gallery Images</h4>
-                    <div className="flex flex-wrap gap-2 mb-3">
-                      {(form.gallery_urls || []).map((url, idx) => (
-                        <div key={idx} className="relative group">
-                          <img src={url} alt={`Gallery ${idx + 1}`} className="w-20 h-20 object-cover rounded-lg border-2 border-orange-200" />
-                          <button type="button" onClick={() => removeGalleryImage(idx)} className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><X className="w-3 h-3" /></button>
-                        </div>
-                      ))}
-                      <label className="w-20 h-20 border-2 border-dashed border-orange-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-orange-500 hover:bg-orange-100 transition-colors">
-                        <Plus className="w-5 h-5 text-orange-500" />
-                        <span className="text-[10px] text-orange-500 mt-1">Add</span>
-                        <input type="file" accept="image/*" onChange={handleGalleryUpload} className="hidden" />
-                      </label>
-                    </div>
-                    <p className="text-xs text-orange-600">Add multiple images showing different angles, sizes, or variations of your print product</p>
-                  </div>
+                  <div className="col-span-2"><GalleryEditor urls={form.gallery_urls} onChange={(gallery_urls) => setForm(f => ({...f, gallery_urls}))} token={token} theme="orange" description="Add multiple images showing different angles, sizes, or variations of your print product." /></div>
                 )}
 
                 {/* Pet Care / Dropshipping fields */}
@@ -361,23 +318,7 @@ export default function ProductsManager({ token }) {
                     <div><label className="text-sm font-medium text-gray-700 mb-1 block">Ingredients</label><input value={form.ingredients} onChange={e => setForm(f => ({...f, ingredients: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-lg outline-none" /></div>
                     <div><label className="text-sm font-medium text-gray-700 mb-1 block">Weight/Size</label><input value={form.weight} onChange={e => setForm(f => ({...f, weight: e.target.value}))} className="w-full p-3 border border-gray-200 rounded-lg outline-none" /></div>
                     {/* Gallery Images for Pet Care */}
-                    <div className="col-span-2 bg-green-50 rounded-lg p-4">
-                      <h4 className="text-sm font-semibold text-green-800 mb-3 flex items-center gap-2"><ImageIcon className="w-4 h-4" />Product Gallery Images</h4>
-                      <div className="flex flex-wrap gap-2 mb-3">
-                        {(form.gallery_urls || []).map((url, idx) => (
-                          <div key={idx} className="relative group">
-                            <img src={url} alt={`Gallery ${idx + 1}`} className="w-20 h-20 object-cover rounded-lg border-2 border-green-200" />
-                            <button type="button" onClick={() => removeGalleryImage(idx)} className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><X className="w-3 h-3" /></button>
-                          </div>
-                        ))}
-                        <label className="w-20 h-20 border-2 border-dashed border-green-300 rounded-lg flex flex-col items-center justify-center cursor-pointer hover:border-green-500 hover:bg-green-100 transition-colors">
-                          <Plus className="w-5 h-5 text-green-500" />
-                          <span className="text-[10px] text-green-500 mt-1">Add</span>
-                          <input type="file" accept="image/*" onChange={handleGalleryUpload} className="hidden" />
-                        </label>
-                      </div>
-                      <p className="text-xs text-green-600">Add multiple images to showcase your pet care product</p>
-                    </div>
+                    <div className="col-span-2"><GalleryEditor urls={form.gallery_urls} onChange={(gallery_urls) => setForm(f => ({...f, gallery_urls}))} token={token} theme="green" description="Add multiple images to showcase your pet care product." /></div>
                     <div className="col-span-2 bg-purple-50 rounded-lg p-4">
                       <h4 className="text-sm font-semibold text-purple-800 mb-3 flex items-center gap-2"><Truck className="w-4 h-4" />Dropshipping (CJ Dropshipping)</h4>
                       <div className="grid grid-cols-2 gap-3">

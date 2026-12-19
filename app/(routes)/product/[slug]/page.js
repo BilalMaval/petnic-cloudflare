@@ -3,6 +3,7 @@ import ProductDetailClient from '@/components/ProductDetail';
 import { getSupabaseAdmin } from '@/lib/supabase';
 import Script from 'next/script';
 import { plainDescription } from '@/lib/description';
+import { mediaOf } from '@/lib/media';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.petnicstudio.com';
 
@@ -68,7 +69,7 @@ export default async function ProductPage({ params }) {
   }
 
   // Product Schema
-  const productImages = [product?.image_url, ...(product?.gallery_urls || [])].filter(Boolean);
+  const productImages = [product?.image_url, ...(product?.gallery_urls || [])].filter((u) => u && mediaOf(u).kind === 'image');
   const productSchema = product ? {
     '@context': 'https://schema.org',
     '@type': 'Product',

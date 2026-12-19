@@ -2,7 +2,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Star, ShoppingCart, Heart, Upload, Check, CreditCard, Truck, Shield, ArrowLeft, Minus, Plus, X, ChevronLeft, ChevronRight, Download, ExternalLink, DollarSign, Sparkles } from 'lucide-react';
+import { Star, ShoppingCart, Heart, Upload, Check, CreditCard, Truck, Shield, ArrowLeft, Minus, Plus, X, ChevronLeft, ChevronRight, Download, ExternalLink, DollarSign, Sparkles, Play } from 'lucide-react';
 import OrderUploader from '@/components/OrderUploader';
 import ProductReviews from '@/components/reviews/ProductReviews';
 import ReviewPopup from '@/components/reviews/ReviewPopup';
@@ -12,6 +12,7 @@ import { trackViewItem, trackAddToCart, trackBeginCheckout, getStoredAttribution
 import CouponBox from '@/components/CouponBox';
 import PayPalCheckout from '@/components/PayPalCheckout';
 import ProductDescription from '@/components/ProductDescription';
+import { buildGallery } from '@/lib/media';
 
 // Default reference designs for POD products
 const defaultReferenceDesigns = [
@@ -144,21 +145,9 @@ const ProductDetail = ({ product, related = [] }) => {
 
   const missingRequiredGroup = variationGroups.find(g => g.is_required && !selectedVariations[g.id]);
 
-  // Parse gallery images (support gallery_urls array, JSON string, or comma-separated string)
-  let galleryImages = [product.image_url];
-  const gallerySource = product.gallery_urls || product.gallery_images;
-  if (gallerySource) {
-    try {
-      const parsed = Array.isArray(gallerySource) 
-        ? gallerySource
-        : typeof gallerySource === 'string' 
-          ? (gallerySource.startsWith('[') ? JSON.parse(gallerySource) : gallerySource.split(',').map(s => s.trim()))
-          : [];
-      if (parsed.length > 0) {
-        galleryImages = [product.image_url, ...parsed.filter(Boolean)];
-      }
-    } catch {}
-  }
+  // Photos and videos, main image first.
+  const gallery = buildGallery(product);
+  const current = gallery[Math.min(currentImageIndex, gallery.length - 1)] || { kind: 'image', url: product.image_url };
 
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
@@ -320,9 +309,13 @@ const ProductDetail = ({ product, related = [] }) => {
               {uploadedImage ? (
                 // Locally-uploaded data: URL preview — next/image can't optimize data URIs.
                 <img src={uploadedImage} alt={product.name} className="w-full h-full object-cover" />
+              ) : current.kind === 'video' ? (
+                <video key={current.url} src={current.url} controls playsInline preload="metadata" className="w-full h-full object-contain bg-black" data-testid="gallery-video" aria-label={`${product.name} video`} />
+              ) : current.kind === 'youtube' || current.kind === 'vimeo' ? (
+                <iframe key={current.embedUrl} src={current.embedUrl} title={`${product.name} video`} className="absolute inset-0 w-full h-full" loading="lazy" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" data-testid="gallery-embed" />
               ) : (
                 <Image
-                  src={galleryImages[currentImageIndex]}
+                  src={current.url}
                   alt={product.name}
                   fill
                   priority
@@ -330,20 +323,20 @@ const ProductDetail = ({ product, related = [] }) => {
                   className="object-cover"
                 />
               )}
-              {product.badge && <span className="absolute top-4 left-4 bg-[#F97316] text-white text-sm font-bold px-4 py-1.5 rounded-full">{product.badge}</span>}
-              {discount > 0 && <span className="absolute top-4 right-4 bg-red-500 text-white text-sm font-bold px-3 py-1.5 rounded-full">-{discount}% OFF</span>}
+              {current.kind === 'image' && product.badge && <span className="absolute top-4 left-4 bg-[#F97316] text-white text-sm font-bold px-4 py-1.5 rounded-full">{product.badge}</span>}
+              {current.kind === 'image' && discount > 0 && <span className="absolute top-4 right-4 bg-red-500 text-white text-sm font-bold px-3 py-1.5 rounded-full">-{discount}% OFF</span>}
               
               {/* Gallery Navigation */}
-              {galleryImages.length > 1 && !uploadedImage && (
+              {gallery.length > 1 && !uploadedImage && (
                 <>
                   <button 
-                    onClick={() => setCurrentImageIndex(i => i === 0 ? galleryImages.length - 1 : i - 1)}
+                    onClick={() => setCurrentImageIndex(i => i === 0 ? gallery.length - 1 : i - 1)}
                     className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 rounded-full flex items-center justify-center shadow-lg hover:bg-white"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
                   <button 
-                    onClick={() => setCurrentImageIndex(i => i === galleryImages.length - 1 ? 0 : i + 1)}
+                    onClick={() => setCurrentImageIndex(i => i === gallery.length - 1 ? 0 : i + 1)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/90 rounded-full flex items-center justify-center shadow-lg hover:bg-white"
                   >
                     <ChevronRight className="w-5 h-5" />
@@ -353,15 +346,19 @@ const ProductDetail = ({ product, related = [] }) => {
             </div>
 
             {/* Gallery Thumbnails */}
-            {galleryImages.length > 1 && !uploadedImage && (
+            {gallery.length > 1 && !uploadedImage && (
               <div className="flex gap-2 overflow-x-auto pb-2">
-                {galleryImages.map((img, idx) => (
+                {gallery.map((item, idx) => (
                   <button
                     key={idx}
                     onClick={() => { setCurrentImageIndex(idx); setPreviewOn(false); }}
                     className={`relative flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${currentImageIndex === idx ? 'border-[#F97316] ring-2 ring-[#F97316] ring-offset-2' : 'border-gray-200 hover:border-gray-300'}`}
                   >
-                    <Image src={img} alt={`${product.name} ${idx + 1}`} fill sizes="80px" className="object-cover" />
+                    {item.kind === 'image' && <Image src={item.url} alt={`${product.name} ${idx + 1}`} fill sizes="80px" className="object-cover" />}
+                    {item.kind === 'video' && <video src={`${item.url}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} aria-hidden="true" className="absolute inset-0 w-full h-full object-cover bg-gray-900" />}
+                    {item.kind === 'youtube' && <img src={item.thumb} alt={`${product.name} video`} className="absolute inset-0 w-full h-full object-cover" />}
+                    {item.kind === 'vimeo' && <span className="absolute inset-0 bg-gray-900 flex items-center justify-center text-white text-xs font-semibold">Vimeo</span>}
+                    {item.kind !== 'image' && <span className="absolute inset-0 flex items-center justify-center" data-testid="video-badge"><span className="w-8 h-8 rounded-full bg-black/60 flex items-center justify-center"><Play className="w-4 h-4 text-white fill-white" /></span></span>}
                   </button>
                 ))}
               </div>
